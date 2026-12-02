@@ -3,7 +3,7 @@
 ![BO1 Recompiled: an original drawing of the app's emblem, no game art](docs/images/readme/bo1-preview.svg)
 
 # BO1 Recompiled: Call of Duty: Black Ops on Android
-[![Black Ops running natively on an AYN Thor: the opening of Operation 40](docs/media/bo1-cutscene.webp)](https://github.com/yassinsolim/bo1-recomp/releases/latest)
+[![Black Ops running natively on an AYN Thor: the opening of Operation 40](docs/media/bo1-cutscene.avif)](https://github.com/yassinsolim/bo1-recomp/releases/latest)
 
 *Recorded on an AYN Thor, played from the author's own disc: the opening of Operation 40, 112 FPS on average (the app's own counter, top left).*
 

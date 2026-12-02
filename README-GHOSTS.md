@@ -3,7 +3,7 @@
 ![Ghosts Recompiled: an original drawing of the app's emblem, no game art](docs/images/readme/ghosts-preview.svg)
 
 # Ghosts Recompiled: Call of Duty: Ghosts on Android
-[![Ghosts running natively on an AYN Thor: the prologue](docs/media/ghosts-cutscene.webp)](https://github.com/yassinsolim/ghosts-recomp/releases/latest)
+[![Ghosts running natively on an AYN Thor: the prologue](docs/media/ghosts-cutscene.avif)](https://github.com/yassinsolim/ghosts-recomp/releases/latest)
 
 *Recorded on an AYN Thor, played from the author's own discs: the opening of the prologue, 120 FPS on average (the app's own counter, top left).*
 
