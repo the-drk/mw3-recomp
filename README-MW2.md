@@ -3,7 +3,7 @@
 # MW2 Recompiled: Modern Warfare 2 on Android
 [![Modern Warfare 2 running natively on an AYN Thor: the opening of The Gulag](docs/media/mw2-cutscene.avif)](https://github.com/yassinsolim/mw2-recomp/releases/latest)
 
-*Recorded on an AYN Thor, played from the author's own disc: the opening of The Gulag, 118 FPS on average (the app's own counter, top left).*
+*Recorded on an AYN Thor, played from the author's own disc: the opening of The Gulag, 119 FPS on average (the app's own counter, top left).*
 
 A native Android port of *Call of Duty: Modern Warfare 2*, recompiled from
 **your own Xbox 360 disc**: the campaign, Special Ops and multiplayer in one
