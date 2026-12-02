@@ -340,7 +340,7 @@ How it works and what was measured:
 | Problem | What to do |
 |---|---|
 | "The game is not built yet" or "The game has to be built first" | Tap the large button on the main screen: it builds the game |
-| "This is Modern Warfare 2, but its executable is version N and this app supports version 10" | The `.iso` is not the disc's own version (1.0.557): the message names the version found and the one supported |
+| "This is Modern Warfare 2, but its executable is version N and this app supports version 10" | The `.iso` is not the disc's own version (1.0.557). The message names the version found and the one supported, and says whether it is a later build (a later pressing or reissue of the disc, or an image with a title update merged in: N above 10) or an earlier one (N below 10). Only the first release's disc is taken; pick an image of that disc |
 | "Your .iso file is not where it was", "Android no longer lets this app read …", "… could not be read to the end", "There is not enough free space on this device …" | The `.iso` was moved or deleted or its SD card is out; the permission to read it was taken back; the file, its card or its drive is failing (pick it again, or copy it to the phone's own storage first); or the phone has no room for the executables (the message says how much) |
 | The build stopped or failed | What was done is kept: tap **Retry**. If it fails again, tap **Share log** under it and attach the file to an issue |
 | Android did not ask to install the build tools, or you tapped Cancel | Tap **Retry**. If Android says the app isn't allowed to install unknown apps: **Settings**, turn on **Allow from this source**, go back once, then **Install** |
