@@ -3,7 +3,7 @@
 # BO3 Recompiled: Call of Duty: Black Ops III on Android
 [![Black Ops III running natively on an AYN Thor: the flyover that opens Shadows of Evil, then the start of a solo game](docs/media/bo3-cutscene.avif)](https://github.com/yassinsolim/bo3-recomp/releases/latest)
 
-*Recorded on an AYN Thor, played from the author's own disc: the rainy city flyover that opens Shadows of Evil, then the player's starting alley in a solo Zombies game, 94 FPS on average there (the app's own counter, top left).*
+*Recorded on an AYN Thor, played from the author's own disc: the rainy city flyover that opens Shadows of Evil, then the player's starting alley in a solo Zombies game, 105 FPS on average there (the app's own counter, top left).*
 
 A native Android port of *Call of Duty: Black Ops III*, recompiled from
 **your own Xbox 360 disc and title update**: the multiplayer and the zombies

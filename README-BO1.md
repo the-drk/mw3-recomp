@@ -5,7 +5,7 @@
 # BO1 Recompiled: Call of Duty: Black Ops on Android
 [![Black Ops running natively on an AYN Thor: the opening of Operation 40](docs/media/bo1-cutscene.avif)](https://github.com/yassinsolim/bo1-recomp/releases/latest)
 
-*Recorded on an AYN Thor, played from the author's own disc: the opening of Operation 40, 112 FPS on average (the app's own counter, top left).*
+*Recorded on an AYN Thor, played from the author's own disc: the opening of Operation 40, 115 FPS on average (the app's own counter, top left).*
 
 A native Android port of *Call of Duty: Black Ops* (2010), recompiled from
 **your own Xbox 360 disc**: the campaign, Zombies and the multiplayer with
