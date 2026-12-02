@@ -255,6 +255,9 @@ right half of the screen looks, and **Menu → Edit controls** moves, resizes
 or hides any button. **Menu → Touch look and gyroscope** sets how fast the
 view turns and the optional gyroscope. How it works:
 [docs/android.md](docs/android.md#looking-by-touch).
+**Menu button: shown / hidden** (**Settings → Controls** and the game's menu)
+hides the Menu button; then press ◀◀ and ▶ together on the screen (Select +
+Start together on a controller) or use Android's Back to open the menu.
 
 ## Troubleshooting
 
