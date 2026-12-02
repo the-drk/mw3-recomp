@@ -261,6 +261,7 @@ view turns and the optional gyroscope. How it works:
 | Problem | What to do |
 |---|---|
 | "Still needed: Title update 5" | The update is the file in `4156091D\000B0000` on the console's hard drive. Copy the whole `4156091D` folder and choose it again |
+| "… is title update 8, but this app needs title update 5 (the file named tu00000005_00000000)" | The package is another update than the one the app is made for (a console that updated further keeps others, and a folder may hold several). The disc is not the trouble. Use the file named `tu00000005_00000000` in `4156091D\000B0000`, which says title update 5, and add it again |
 | "Still needed: Compatibility Pack 2" (or 1) | They are in `4156091D\00000002` beside the map packs. Add the folder or the files again |
 | "… is damaged" or "… is incomplete: copy it again from your console" | The copy of that one file went wrong. Copy it again from the console and add it again |
 | "None of those files is a Black Ops III package" | The files have no extension and names of letters and digits, in `Content\0000000000000000\4156091D` |
