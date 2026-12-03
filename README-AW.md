@@ -3,7 +3,7 @@
 # AW Recompiled: Call of Duty: Advanced Warfare on Android
 [![Advanced Warfare running natively on an AYN Thor: the Induction drop pod](docs/media/aw-cutscene.avif)](https://github.com/yassinsolim/aw-recomp/releases/latest)
 
-*Recorded on an AYN Thor, played from the author's own discs: the drop pod of the Induction mission, 117 FPS on average (the app's own counter, top left).*
+*Recorded on an AYN Thor, played from the author's own discs: the drop pod of the Induction mission, 118 FPS on average (the app's own counter, top left).*
 
 A native Android port of *Call of Duty: Advanced Warfare*, recompiled from
 **your own Xbox 360 discs**: the campaign, multiplayer and Exo Survival in one
