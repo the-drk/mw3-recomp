@@ -108,8 +108,9 @@ III* has only the game's core files: its multiplayer maps, the zombies and
 the menus came with title update 5 and Compatibility Packs 1 and 2, which the
 console downloads. Both of the app's halves are built from the disc's
 executables as the update patches them, and the packs are read where they
-lie. Without Compatibility Pack 2 the multiplayer only says that required
-content has to be downloaded; the app names any pack still missing.
+lie. Without both Compatibility Packs the multiplayer only says that required
+content has to be downloaded; the app names any pack still missing, or listed
+and unusable, and why.
 
 **Build or install?** Neither is a choice: tap the one large button (**SET UP
 THE GAME**, later **CONTINUE SETUP**). It asks for your `.iso`, then your
