@@ -113,8 +113,10 @@ graphics are compiled; see [Tips](#tips) and [Troubleshooting](#troubleshooting)
 
 - **Your own *Modern Warfare 3* disc as an `.iso`** (about 8 GB). Normal PC
   disc drives can't read Xbox 360 discs, so the dump has to come from a drive
-  that can. The USA/Europe disc and one other packaging of the campaign are
-  accepted; any other is refused rather than built wrong.
+  that can. The app takes the USA/Europe disc (its executable is version 2);
+  any other is refused rather than built wrong, the campaign's other
+  packaging (version 22) too: an app built on a PC that has it takes it (see
+  [Troubleshooting](#troubleshooting)).
 - **An Android 10 or newer device with a Snapdragon 865 or better**, 8 GB of
   RAM recommended. Tested: AYN Thor and Retroid Pocket Flip 2. Mali GPUs from
   the G57 up are untested; Mali G52 and G76 (and older) are not supported.
