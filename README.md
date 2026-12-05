@@ -1,5 +1,29 @@
 [![Latest release](https://img.shields.io/github/v/release/yassinsolim/mw3-recomp?label=release)](https://github.com/yassinsolim/mw3-recomp/releases/latest) [![Downloads](https://img.shields.io/github/downloads/yassinsolim/mw3-recomp/total?label=downloads)](https://github.com/yassinsolim/mw3-recomp/releases) [![Join our Discord](https://img.shields.io/badge/Discord-join%20our%20server-5865F2?logo=discord&logoColor=white)](https://yassin.app/discord) **Help, news and requests: [join our Discord](https://yassin.app/discord).**
 
+> ## PS4 port (this fork, work in progress)
+>
+> **There is no playable PS4 build yet.** The rest of this README describes the
+> upstream Android and PC port, [yassinsolim/mw3-recomp](https://github.com/yassinsolim/mw3-recomp);
+> its downloads and device results do not apply to PS4.
+>
+> | Piece | State |
+> |---|---|
+> | ps4-kit's `kit-test` package | builds in GitHub Actions, not yet run on a console |
+> | Guest memory (`runtime/ps4/`) | host test with a faked kernel only |
+> | 16 KB write-watch pages | changed, untested |
+> | Game runtime, graphics, audio, input on PS4 | not started |
+>
+> **Hardware test** (needs a PS4 that can install homebrew packages):
+>
+> 1. Download `ps4-kit-test-pkg` from a successful
+>    [ps4-kit-test run](https://github.com/the-drk/mw3-recomp/actions/workflows/ps4-kit-test.yml) and unzip it.
+> 2. Install the `.pkg` and start **PS4 Kit Test**.
+> 3. It draws test frames, then turns green (all checks passed) or red (a check
+>    failed) for 20 seconds, and exits.
+> 4. Fetch `/data/ps4-kit/kit-test.log` over FTP.
+>
+> Details and next steps: [docs/PS4.md](docs/PS4.md). Never upload game files.
+
 # MW3 Recompiled: Modern Warfare 3 on Android and PC
 [![Modern Warfare 3 running natively on an AYN Thor: the opening of Persona Non Grata](docs/media/mw3-cutscene.avif)](https://github.com/yassinsolim/mw3-recomp/releases/latest)
 
