@@ -42,6 +42,7 @@ jobs:
           PSB="$HOME/ps4kit-build"
           mkdir -p "$PSB"/{src,build,out,logs,oelf,host-tools/bin,sysroot/lib}
           ln -s "$GITHUB_WORKSPACE/ps4-kit" "$HOME/ps4-kit"
+          chmod +x ps4-kit/toolchain/*.sh ps4-kit/gpu/*.sh ps4-kit/scripts/*.sh   # committed without the bit
           z=$(find /opt/pacbrew -name libz.a | head -1)
           test -n "$z"
           cp "$z" "$PSB/sysroot/lib/"
