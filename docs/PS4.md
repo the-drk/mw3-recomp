@@ -9,6 +9,9 @@ and recovery through either window. This does not validate the game's full
 write-watch/crash-handler integration.
 
 ## Done
+- Runtime test 1 passed on console: detached worker, stack touches, IDs,
+  priorities 700/767, recoverable fault and Orbis PC/SP/address decoding.
+  Initial worker priority was already 700; scheduling fairness is not tested.
 - `runtime/ps4/guest_memory_ps4.cpp`: guest address space on direct memory. Host test with a faked kernel:
   `clang++ -std=c++20 -DMW3_TITLE=1 -Itests/ps4/fake -Iruntime tests/ps4/guest_memory_ps4_test.cpp runtime/ps4/guest_memory_ps4.cpp -pthread -o gm && ./gm`
 - `memory_watch.h`: 16 KB watch pages on PS4.
@@ -43,7 +46,14 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 `ps4-deps-v1`. The first run after a cache-key change still performs a full build.
 
 ## Next
-1. Run `runtime-test-pkg` on console. `runtime/ps4/platform_ps4.cpp` implements
+1. Run runtime test **2** (`runtime-test-pkg`, package version 00.02) on console.
+   It links the real `runtime/gpu/memory_watch.cpp` and direct-memory backend,
+   with tracking enabled but no extra shadow allocation. Tests cover both
+   aliases, 16 KiB boundaries, dirty stamps/`WrittenSince`, re-arming,
+   `WillWrite`, and `Stop`. `runtime/ps4/write_watch_fault.h` dispatches Orbis
+   fault addresses to the real tracker before the preserved kit crash handler.
+   This is not yet connected to the game's `crash.cpp`.
+   `runtime/ps4/platform_ps4.cpp` implements
    detached threads with explicit rounded stack sizes, thread naming/IDs and
    Orbis priorities (700 background, 767 idle). Unsupported telemetry/module
    loading returns unavailable; affinity remains scheduler-managed.

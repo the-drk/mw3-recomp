@@ -2,6 +2,8 @@
 // go back to ps4-kit's original handler. Results survive a later failure.
 #include "platform.h"
 #include "ps4/signal_context.h"
+#include "ps4/write_watch_fault.h"
+#include "guest_memory.h"
 #include "ps4_kit_diag.h"
 #include <atomic>
 #include <cstdarg>
@@ -38,6 +40,7 @@ namespace
     void* g_page = nullptr;
     volatile sig_atomic_t g_faults = 0, g_recovered = 0;
     uint64_t g_pc = 0, g_sp = 0, g_address = 0;
+    volatile sig_atomic_t g_watchFaults = 0;
 
     void Report(const char* fmt, ...)
     {
@@ -82,6 +85,11 @@ namespace
     }
     void Fault(int signal, void* info, void* context)
     {
+        if (ps4signal::HandleWriteWatch(signal, info))
+        {
+            g_watchFaults = g_watchFaults + 1;
+            return;
+        }
         if (info && context && g_faults == 0 && ps4signal::Address(info) == reinterpret_cast<uintptr_t>(g_page))
         {
             g_address = ps4signal::Address(info);
@@ -99,13 +107,90 @@ namespace
         // Restore the kit handler; a synchronous fault retries into it.
         mw3_ps4_sigaction(signal, &g_old[signal == ps4signal::kBus], nullptr);
     }
+
+    uint64_t Completed() { return UINT64_MAX; }
+
+    void WriteWatch()
+    {
+        Report("step: real guest memory and GPU write-watch (16 KiB pages)");
+        static_assert(gpu::watch::kPageBytes == kPage);
+        uint8_t* base = guest::Initialise();
+        Check(base != nullptr, "map guest memory for write-watch");
+        if (!base) return;
+        constexpr uint32_t offset = 8 * kPage;
+        auto* low = static_cast<volatile uint8_t*>(base + guest::kPhysicalBase + offset);
+        auto* high = static_cast<volatile uint8_t*>(base + guest::kApertureBase + offset);
+        low[0] = 1;
+        low[kPage] = 2;
+        ps4signal::Action action{};
+        action.handler = Fault;
+        action.flags = ps4signal::kSiginfo | ps4signal::kOnStack;
+        const bool segv = mw3_ps4_sigaction(ps4signal::kSegv, &action, &g_old[0]) == 0;
+        const bool bus = mw3_ps4_sigaction(ps4signal::kBus, &action, &g_old[1]) == 0;
+        Check(segv && bus, "install write-watch dispatch before kit crash handlers");
+        if (segv && bus)
+        {
+            gpu::watch::Start(nullptr, 0); // tracking only; no extra 512 MiB shadow
+            Check(gpu::watch::Enabled(), "enable real GPU write-watch");
+            Check(!ps4signal::HandleWriteWatch(4, nullptr) &&
+                  !gpu::watch::HandleFault(base + guest::kHeapBase), "reject unrelated signals and addresses");
+            uint64_t stamp = gpu::watch::Track(offset, 2 * kPage, Completed, 1);
+            Check(stamp && gpu::watch::Unwritten(offset, 2 * kPage, stamp), "arm two adjacent watch pages");
+            if (stamp)
+            {
+                g_watchFaults = 0;
+                low[0] = 3;
+                Check(g_watchFaults == 1 && high[0] == 3, "low alias faults once and updates high alias");
+                high[1] = 4;
+                Check(g_watchFaults == 1 && low[1] == 4, "both aliases writable after recovery");
+                Check(!gpu::watch::Unwritten(offset, kPage, stamp) &&
+                      gpu::watch::Unwritten(offset + kPage, kPage, stamp), "only written 16 KiB page becomes dirty");
+                uint32_t pages[2]{};
+                Check(gpu::watch::WrittenSince(offset, 2 * kPage, stamp, pages, 2) == 1 && pages[0] == 0,
+                      "WrittenSince identifies dirty page");
+                const uint64_t old = stamp;
+                stamp = gpu::watch::Track(offset, 2 * kPage, Completed, 2);
+                Check(stamp > old && gpu::watch::Unwritten(offset, 2 * kPage, stamp) &&
+                      !gpu::watch::Unwritten(offset, kPage, old), "re-arm advances dirty stamp");
+                if (stamp)
+                {
+                    g_watchFaults = 0;
+                    high[kPage - 1] = 5;
+                    high[kPage] = 6;
+                    Check(g_watchFaults == 2 && low[kPage - 1] == 5 && low[kPage] == 6,
+                          "high alias writes across page boundary fault once per page");
+                    stamp = gpu::watch::Track(offset, 2 * kPage, Completed, 3);
+                    Check(stamp != 0, "re-arm before bulk write");
+                    if (stamp)
+                    {
+                        g_watchFaults = 0;
+                        gpu::watch::WillWrite(guest::kApertureBase + offset, 2 * kPage);
+                        low[0] = 7;
+                        high[kPage] = 8;
+                        Check(g_watchFaults == 0 && !gpu::watch::Unwritten(offset, 2 * kPage, stamp),
+                              "WillWrite through high alias dirties range without faults");
+                    }
+                    Check(gpu::watch::Track(offset, 2 * kPage, Completed, 4) != 0, "re-arm before Stop");
+                }
+            }
+            gpu::watch::Stop();
+            g_watchFaults = 0;
+            low[0] = 9;
+            high[kPage] = 10;
+            Check(!gpu::watch::Enabled() && g_watchFaults == 0 && high[0] == 9 && low[kPage] == 10,
+                  "Stop restores writable aliases and disables watch");
+            Report("watch: %llu handled faults", (unsigned long long)gpu::watch::CostsSoFar().faults);
+        }
+        if (segv) mw3_ps4_sigaction(ps4signal::kSegv, &g_old[0], nullptr);
+        if (bus) mw3_ps4_sigaction(ps4signal::kBus, &g_old[1], nullptr);
+    }
 }
 
 int main()
 {
     mkdir("/data/mw3-ps4", 0777);
     g_file = fopen("/data/mw3-ps4/runtime-test.log", "w");
-    Report("mw3 ps4 runtime test 1");
+    Report("mw3 ps4 runtime test 2 (real GPU write-watch)");
     platform::Initialise();
     platform::SetThreadName("mw3-test-main");
     const uint32_t main = platform::ThreadId();
@@ -163,6 +248,7 @@ int main()
         mprotect(g_page, kPage, PROT_READ | PROT_WRITE);
         free(g_page);
     }
+    WriteWatch();
     Report("== %s: %d check(s) failed", g_failures ? "FAILED" : "ALL PASSED", g_failures);
     return g_failures ? 1 : 0;
 }
