@@ -34,7 +34,7 @@ namespace gpu::watch
     // four whole kernel pages on a 4 KB one, which is legal and still lands
     // on a single watch page. Coarser, and on a phone that is no loss --
     // fewer faults and a quarter of the mprotect calls.
-#ifdef MW2_ANDROID
+#if defined(MW2_ANDROID) || defined(__PS4__)   // the PS4's pages are 16 KB
     constexpr uint32_t kPageBytes = 16384;
 #else
     constexpr uint32_t kPageBytes = 4096;
