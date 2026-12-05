@@ -9,7 +9,7 @@ Nothing here has run on a console.
 - `memory_watch.h`: 16 KB watch pages on PS4.
 
 ## Next
-1. CI: build ps4-kit's toolchain, Mesa and `samples/kit-test`; run it on the PS4 Pro.
+1. Run `samples/kit-test` on the PS4 Pro. CI builds the package (`.github/workflows/ps4-kit-test.yml`, SMB/NFS off).
 2. CMake PS4 target (`ps4_kit_app`, `ps4_kit_link_mesa`), x86 level `btver2`, no SDL, no LTO/PGO at first.
 3. `platform.cpp`: threads, priorities (strict on PS4), no `/proc`.
 4. `crash.cpp`, `watchpoint.cpp`, write-watch fault handling: Orbis signal context.
