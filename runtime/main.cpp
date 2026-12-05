@@ -113,7 +113,13 @@ namespace
     // reports and exits after n seconds.
     void StartDeadline()
     {
+#ifdef MW3_PS4_BOOT
+        // The boot build disables desktop diagnostics but still needs a
+        // bounded run. Its independent hard watchdog remains the fallback.
+        const unsigned seconds = unsigned(env::Number("MW2_RUN_SECONDS"));
+#else
         const unsigned seconds = unsigned(diag::Number("MW2_RUN_SECONDS"));
+#endif
         if (!seconds) return;
         LOGI("run deadline: reporting and exiting after %u seconds", seconds);
         std::thread([seconds] {
@@ -429,6 +435,6 @@ int mw2::Run(int argc, char** argv)
 }
 
 // A desktop build starts here; Android starts the same run from jni.cpp.
-#ifndef MW2_ANDROID
+#if !defined(MW2_ANDROID) && !defined(MW3_PS4_BOOT)
 int main(int argc, char** argv) { return mw2::Run(argc, argv); }
 #endif

@@ -1,0 +1,56 @@
+// Orbis fault dispatch for the first headless game build. Preserve the kit's
+// fatal handler (register dump/crash.log); do not interpret Linux ucontext_t.
+#include "crash.h"
+#include "log.h"
+#include "platform.h"
+#include "ps4/signal_context.h"
+#include "ps4/write_watch_fault.h"
+#include <atomic>
+#include <unistd.h>
+
+namespace
+{
+    ps4signal::Action previous[2]{};
+    std::atomic<const char*> step{"none"};
+    thread_local const char* threadName = nullptr;
+    void Fault(int signal, void* info, void* context)
+    {
+        if (ps4signal::HandleWriteWatch(signal, info)) return;
+        // Restore and retry into the kit's fatal diagnostics. No allocating
+        // logger, locks, guest reporting or filesystem code in this handler.
+        mw3_ps4_sigaction(signal, &previous[signal == ps4signal::kBus], nullptr);
+    }
+}
+void crash::Install()
+{
+    static bool installed = false;
+    if (installed) return;
+    ps4signal::Action action{};
+    action.handler = Fault;
+    action.flags = ps4signal::kSiginfo | ps4signal::kOnStack;
+    if (mw3_ps4_sigaction(ps4signal::kSegv, &action, &previous[0]) != 0)
+    { LOGE("PS4: could not install SIGSEGV dispatch"); _exit(1); }
+    if (mw3_ps4_sigaction(ps4signal::kBus, &action, &previous[1]) != 0)
+    {
+        mw3_ps4_sigaction(ps4signal::kSegv, &previous[0], nullptr);
+        LOGE("PS4: could not install SIGBUS dispatch"); _exit(1);
+    }
+    installed = true;
+}
+void crash::RegisterThread(const char* name) { threadName = name; platform::SetThreadName(name); }
+const char* crash::CurrentThreadName() { return threadName; }
+void crash::UnregisterThread() { threadName = nullptr; }
+void crash::Step(const char* name, const char* what)
+{
+    step.store(name, std::memory_order_relaxed);
+    LOGI("step: %s (%s)", name, what);
+}
+const char* crash::LastStep() { return step.load(std::memory_order_relaxed); }
+void crash::DumpAllThreads(const char* why)
+{
+    LOGW("PS4 thread dump unavailable: %s (step %s)", why ? why : "requested", LastStep());
+}
+// Bounded by boot_main's independent watchdog. Cross-thread unwinding and the
+// desktop hang monitor are deliberately not claimed to work on Orbis yet.
+void crash::StartHangMonitor() {}
+void crash::StopHangMonitor() {}

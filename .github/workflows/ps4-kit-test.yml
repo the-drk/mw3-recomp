@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ps4-port]
-    paths: [.github/workflows/ps4-kit-test.yml, CMakeLists.txt, 'runtime/ps4/**', 'tests/ps4/**', 'runtime/gpu/memory_watch.*', runtime/guest_memory.h]
+    paths: [.github/workflows/ps4-kit-test.yml, CMakeLists.txt, 'cmake/ps4-boot.cmake', 'runtime/ps4/**', 'tests/ps4/**', 'runtime/gpu/memory_watch.*', runtime/guest_memory.h, 'third_party/ffmpeg-xenia/**']
 
 permissions:
   contents: read
@@ -172,6 +172,32 @@ jobs:
           cp "$B/kit_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
           NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" PKIT00001 "PS4 Kit Test" 00.01 PS4KITTEST "$PWD/out"
+
+      - name: Headless game platform and decoder cross-compile (asset-free)
+        run: |
+          source ~/ps4-kit/toolchain/env.sh
+          B="$PSB/build/boot-compile"
+          ps4_cmake -S port/tests/ps4/boot-compile -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build "$B" --parallel 2
+
+      - name: Export reusable PS4 C++ runtime (no game code)
+        run: |
+          mkdir -p out-toolchain
+          # Include format-helper headers, not the host Vulkan loader/library.
+          cp -a "$HOME/ps4kit-build/src/mesa/include/vulkan" "$HOME/ps4kit-build/sysroot/include/"
+          if [ -d "$HOME/ps4kit-build/src/mesa/include/vk_video" ]; then
+            cp -a "$HOME/ps4kit-build/src/mesa/include/vk_video" "$HOME/ps4kit-build/sysroot/include/"
+          fi
+          tar -czf out-toolchain/ps4-sysroot.tar.gz -C "$HOME/ps4kit-build" sysroot
+          printf '%s\n' 'kit=e06a0151b4cf139b4184152061d57d43a1476cd9' 'clang=21' 'llvm-runtime=21.1.6' > out-toolchain/versions.txt
+          sha256sum out-toolchain/ps4-sysroot.tar.gz > out-toolchain/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps4-cxx-runtime
+          path: out-toolchain/*
+          if-no-files-found: error
 
       - name: guest memory test package
         run: |

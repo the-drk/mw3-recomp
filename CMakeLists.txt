@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
 project(mw2recomp CXX)
 
+# Private, headless game bring-up. This must precede desktop dependency and
+# title selection; it has its own strict input checks and no asset downloads.
+option(MW3_PS4_BOOT "Build the experimental PS4 MW3 guest boot executable" OFF)
+if(MW3_PS4_BOOT)
+    enable_language(C ASM)
+    include(cmake/ps4-boot.cmake)
+    return()
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 

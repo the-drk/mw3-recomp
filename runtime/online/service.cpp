@@ -30,7 +30,12 @@ namespace
     };
     constexpr Backend kLan[] = { { "lan", online::MakeLan }, { nullptr, nullptr } };
     constexpr Backend kServer[] = { { "server", online::MakeServer }, { nullptr, nullptr } };
+#ifdef __PS4__
+    // No desktop client on Orbis. An accidental Steam selection stays offline.
+    constexpr Backend kSteam[] = { { nullptr, nullptr } };
+#else
     constexpr Backend kSteam[] = { { "steam", online::MakeSteam }, { "lan", online::MakeLan }, { nullptr, nullptr } };
+#endif
     constexpr Backend kNone[] = { { nullptr, nullptr } };
 
     // MW2_NETWORK: what the player chose; none when unset or unknown.

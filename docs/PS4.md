@@ -9,6 +9,10 @@ and recovery through either window. This does not validate the game's full
 write-watch/crash-handler integration.
 
 ## Done
+- Runtime test 4 passed on console: 512 MiB shadow allocation, two-page
+  serving, simulated in-flight lifetime checks and refresh, 400 concurrent
+  writer/re-arm iterations and clean final re-arm. Completion was simulated,
+  not a GPU fence; this is limited one-writer coverage, not a race proof.
 - Runtime test 3 passed on console: real GPU tracking through both aliases,
   independent 16 KiB dirty pages, stamps, WrittenSince, WillWrite and Stop.
   Three expected write faults, clean exit(0).
@@ -49,11 +53,8 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 `ps4-deps-v1`. The first run after a cache-key change still performs a full build.
 
 ## Next
-0. Run runtime test **4** (`runtime-test-pkg`, version 00.04). Adds a 512 MiB
-   shadow and simulated submission-completion checks (not real GPU fences),
-   plus 400 concurrent writer/re-arm iterations. A 15-second watchdog attempts
-   to record a timeout and exit if recovery loops. Only one writer is used;
-   this is not exhaustive concurrency or scheduler-fairness validation.
+0. Prioritize the private headless **game** target described below. Standalone
+   Vulkan diagnostics are not a prerequisite for entering guest code.
 1. Runtime test 2 passed the thread/context checks but failed guest-memory
    initialization before reaching the watch checks. It had suppressed backend
    errors. The alias-enable call was incorrectly inside a log argument, so
@@ -82,5 +83,49 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 7. Game build from the user's own disc, locally only.
 
 ## To verify on hardware
-- Runtime thread/priority and signal-context test (new package).
 - Full runtime write-watch integration, beyond guest-test's controlled faults.
+
+## Experimental private MW3 boot target
+
+Heavy asset-free builds run in `ps4-kit-test`: `boot-compile` cross-compiles
+the new platform entry/fault backends and the XMA decoder without game inputs.
+This is compile-only, not a linked game or guest ABI validation. The
+`ps4-cxx-runtime` artifact exports the CI-built sysroot for local reuse;
+extract it into `~/ps4kit-build` with the matching pinned kit/OpenOrbis SDK.
+Game-derived compilation/linking remains local because game inputs and generated
+PPC code are prohibited in this repository's CI. Do not rebuild dependencies
+locally when their matching workflow artifact is available.
+
+`MW3_PS4_BOOT=ON` selects a separate build before the desktop launcher and
+dependency setup. It links actual locally generated campaign PPC code with
+the shared runtime and Orbis memory/thread/fault backends. It deliberately
+does **not** enable Vulkan, SDL, audible audio or controller input. This first
+milestone is guest entry and useful failure logs, not menu boot or playability.
+The target is under development; successful configuration is not evidence that
+it compiles, links or runs on a console.
+
+With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
+
+```sh
+source ~/ps4-kit/toolchain/env.sh
+ps4_cmake -S /path/to/ps4-port -B ~/ps4kit-build/build/mw3-boot -G Ninja \
+  -DPS4_KIT="$PS4_KIT" -DPS4_KIT_NETFS=OFF -DMW3_PS4_BOOT=ON \
+  -DMW3_PS4_PPC_DIR=/path/to/private/ppc_mw3 \
+  -DMW3_PS4_XEX=/path/to/private/mw3/tu0/default.xex \
+  -DMW3_PS4_SIMDE=/path/to/private/XenonRecomp/thirdparty/simde
+cmake --build ~/ps4kit-build/build/mw3-boot --parallel 2
+```
+
+The XEX is verified against the supported inputs at configuration. Use a PPC
+tree generated from that exact XEX; an unrelated supported XEX is not enough.
+Never upload the generated sources, ELF, eboot or resulting game PKG to public
+CI/artifacts: they contain game-derived code. Existing asset-free test packages
+remain separate.
+
+The experimental entry point expects your own extracted game files at
+`/data/mw3-ps4/game/`, including `default.xex`. It writes
+`/data/mw3-ps4/mw3-boot.log`, uses offline mode and requests a bounded 20-second
+run, with an independent 60-second hard deadline as a fallback. Exit code 2
+means the hard deadline fired, not a successful boot. Unhandled faults fall
+through to the kit's crash diagnostics; desktop cross-thread dumps are not
+implemented by this backend.
