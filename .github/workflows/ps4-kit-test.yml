@@ -77,7 +77,7 @@ jobs:
           mkdir -p "$B/stage/sce_sys" out-guest
           cp "$B/guest_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
-          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWGM00001 "MW3 Guest Memory Test" 00.01 MW3GUESTMEM "$PWD/out-guest"
+          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWGM00001 "MW3 Guest Memory Test" 00.02 MW3GUESTMEM "$PWD/out-guest"
 
       - uses: actions/upload-artifact@v4
         with:

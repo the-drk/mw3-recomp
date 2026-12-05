@@ -54,7 +54,7 @@ namespace
 
 int main()
 {
-    report("mw3 ps4 guest memory test 1");
+    report("mw3 ps4 guest memory test 2");
     // Each step is announced first, so a crash shows where it happened.
     report("step: reserve and map");
     uint8_t* base = guest::Initialise();

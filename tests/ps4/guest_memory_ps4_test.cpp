@@ -10,6 +10,7 @@ static int g_fd = int(syscall(SYS_memfd_create, "dmem", 0));
 static off_t g_next = 0;
 extern "C" {
 size_t sceKernelGetDirectMemorySize(void) { return 0x120000000ull; }
+int32_t sceKernelEnableDmemAliasing(void) { return 0; }
 int32_t sceKernelReserveVirtualRange(void** a, size_t len, int, size_t)
 { *a = mmap(nullptr, len, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); return *a == MAP_FAILED; }
 int32_t sceKernelAllocateDirectMemory(off_t, off_t, size_t len, size_t, int, off_t* out)

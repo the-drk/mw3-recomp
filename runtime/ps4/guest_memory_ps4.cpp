@@ -10,6 +10,7 @@
 
 extern "C" {
 size_t sceKernelGetDirectMemorySize(void);
+int32_t sceKernelEnableDmemAliasing(void);
 int32_t sceKernelReserveVirtualRange(void** addr, size_t len, int flags, size_t align);
 int32_t sceKernelAllocateDirectMemory(off_t start, off_t end, size_t len, size_t align, int type, off_t* out);
 int32_t sceKernelMapDirectMemory(void** addr, size_t len, int prot, int flags, off_t phys, size_t align);
@@ -86,6 +87,9 @@ uint8_t* guest::Initialise()
         return nullptr;
     }
     g_base = static_cast<uint8_t*>(base);
+
+    // Without this the kernel answers EBUSY to a second mapping of direct memory.
+    LOGI("ps4: sceKernelEnableDmemAliasing = 0x%x", unsigned(sceKernelEnableDmemAliasing()));
 
     const size_t bank = size_t(kPhysicalEnd - kPhysicalBase);
     off_t phys = 0;
