@@ -2,6 +2,7 @@
 // No Linux /proc, nice(), SCHED_IDLE or cross-thread CPU-clock assumptions.
 #include "platform.h"
 #include <pthread.h>
+#include <limits.h> // OpenOrbis declares PTHREAD_STACK_MIN here, not pthread.h
 #include <sched.h>
 #include <cstdio>
 #include <limits>
