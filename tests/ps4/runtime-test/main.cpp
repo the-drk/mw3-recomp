@@ -40,7 +40,10 @@ namespace
     void* g_page = nullptr;
     volatile sig_atomic_t g_faults = 0, g_recovered = 0;
     uint64_t g_pc = 0, g_sp = 0, g_address = 0;
-    volatile sig_atomic_t g_watchFaults = 0;
+    std::atomic<uint32_t> g_watchFaults{0};
+    static_assert(std::atomic<uint32_t>::is_always_lock_free);
+    std::atomic<bool> g_stressDone{false}, g_testDone{false};
+    uint64_t g_completed = 0;
 
     void Report(const char* fmt, ...)
     {
@@ -87,7 +90,7 @@ namespace
     {
         if (ps4signal::HandleWriteWatch(signal, info))
         {
-            g_watchFaults = g_watchFaults + 1;
+            g_watchFaults.fetch_add(1, std::memory_order_relaxed);
             return;
         }
         if (info && context && g_faults == 0 && ps4signal::Address(info) == reinterpret_cast<uintptr_t>(g_page))
@@ -109,6 +112,98 @@ namespace
     }
 
     uint64_t Completed() { return UINT64_MAX; }
+    uint64_t SimulatedCompleted() { return g_completed; }
+
+    void Watchdog(void*)
+    {
+        for (int i = 0; i < 1500; ++i)
+        {
+            if (g_testDone.load(std::memory_order_acquire)) return;
+            usleep(10000);
+        }
+        // No stdio lock: a fault loop may have interrupted its owner.
+        static const char text[] = "FAIL runtime test watchdog timeout\n";
+        if (g_file) write(fileno(g_file), text, sizeof text - 1);
+        _exit(2);
+    }
+
+    void StressWriter(void*)
+    {
+        auto* base = guest::Base();
+        for (uint32_t i = 0; i < 400; ++i)
+        {
+            const uint32_t window = i & 1 ? guest::kPhysicalBase : guest::kApertureBase;
+            // No shadow reads during stress. Atomic stores avoid a C++ data
+            // race when the final value is inspected after the worker ends.
+            std::atomic_ref<uint32_t>(*reinterpret_cast<uint32_t*>(base + window + 32 * kPage)).store(i + 1);
+            usleep(100);
+        }
+        g_stressDone.store(true, std::memory_order_release);
+    }
+
+    void ShadowAndStress(uint8_t* base)
+    {
+        Report("step: shadow serving with simulated GPU completion (no real GPU submissions)");
+        constexpr uint32_t bankBytes = guest::kPhysicalEnd - guest::kPhysicalBase;
+        auto* shadow = static_cast<uint8_t*>(memalign(kPage, bankBytes));
+        Check(shadow != nullptr, "allocate 512 MiB shadow");
+        if (shadow)
+        {
+            constexpr uint32_t offset = 16 * kPage;
+            auto* low = static_cast<volatile uint8_t*>(base + guest::kPhysicalBase + offset);
+            auto* high = static_cast<volatile uint8_t*>(base + guest::kApertureBase + offset);
+            low[0] = 21;
+            low[kPage] = 22;
+            gpu::watch::Start(shadow, bankBytes);
+            g_completed = 0;
+            const bool served = gpu::watch::Serve(offset, 2 * kPage, 10, SimulatedCompleted, 10000);
+            Check(served && shadow[offset] == 21 && shadow[offset + kPage] == 22,
+                  "Serve copies both pages into shadow");
+            if (served)
+            {
+                high[0] = 31;
+                Check(shadow[offset] == 21, "guest write does not overwrite shadow");
+                Check(!gpu::watch::Serve(offset, 2 * kPage, 11, SimulatedCompleted, 20000) && shadow[offset] == 21,
+                      "in-flight submission prevents dirty shadow replacement");
+                g_completed = 10;
+                Check(gpu::watch::Serve(offset, 2 * kPage, 11, SimulatedCompleted, 30000) && shadow[offset] == 31,
+                      "completed submission permits fresh shadow copy");
+                high[kPage] = 32;
+                Check(!gpu::watch::Serve(offset + kPage, 1, 12, SimulatedCompleted, 40000) && shadow[offset + kPage] == 22,
+                      "second page retains its own in-flight submission");
+                g_completed = 11;
+                Check(gpu::watch::Serve(offset + kPage, 1, 12, SimulatedCompleted, 50000) && shadow[offset + kPage] == 32,
+                      "second page refreshes after completion");
+            }
+            gpu::watch::Stop();
+            free(shadow);
+        }
+
+        Report("step: concurrent alias writer and re-arm (400 iterations each)");
+        gpu::watch::Start(nullptr, 0);
+        g_stressDone.store(false);
+        const bool started = platform::StartThread(StressWriter, nullptr, 2 * 1024 * 1024, "mw3-watch-write");
+        Check(started, "start concurrent watch writer");
+        if (started)
+        {
+            uint32_t armed = 0;
+            for (uint32_t i = 0; i < 400; ++i)
+            {
+                armed += gpu::watch::Track(32 * kPage, kPage, Completed, 60000 + i) != 0;
+                usleep(100);
+            }
+            for (int i = 0; i < 500 && !g_stressDone.load(std::memory_order_acquire); ++i) usleep(1000);
+            const bool done = g_stressDone.load(std::memory_order_acquire);
+            Check(done, "concurrent writer finishes without a fault loop");
+            if (!done) { Report("FAIL unsafe to stop watch with writer active"); _exit(2); }
+            Report("stress: %u of 400 Track calls armed (racing writes may refuse)", armed);
+            auto& value = *reinterpret_cast<uint32_t*>(base + guest::kPhysicalBase + 32 * kPage);
+            Check(std::atomic_ref<uint32_t>(value).load() == 400, "last concurrent write is visible through alias");
+            const uint64_t stamp = gpu::watch::Track(32 * kPage, kPage, Completed, 70000);
+            Check(stamp && gpu::watch::Unwritten(32 * kPage, kPage, stamp), "watch re-arms cleanly after writer exits");
+        }
+        gpu::watch::Stop();
+    }
 
     void WriteWatch()
     {
@@ -180,6 +275,7 @@ namespace
             Check(!gpu::watch::Enabled() && g_watchFaults == 0 && high[0] == 9 && low[kPage] == 10,
                   "Stop restores writable aliases and disables watch");
             Report("watch: %llu handled faults", (unsigned long long)gpu::watch::CostsSoFar().faults);
+            ShadowAndStress(base);
         }
         if (segv) mw3_ps4_sigaction(ps4signal::kSegv, &g_old[0], nullptr);
         if (bus) mw3_ps4_sigaction(ps4signal::kBus, &g_old[1], nullptr);
@@ -200,7 +296,12 @@ int main()
 {
     mkdir("/data/mw3-ps4", 0777);
     g_file = fopen("/data/mw3-ps4/runtime-test.log", "w");
-    Report("mw3 ps4 runtime test 3 (write-watch mapping diagnostics)");
+    Report("mw3 ps4 runtime test 4 (shadow and concurrent write-watch)");
+    if (!platform::StartThread(Watchdog, nullptr, 2 * 1024 * 1024, "mw3-test-timer"))
+    {
+        Report("FAIL cannot start safety watchdog");
+        return 1;
+    }
     platform::Initialise();
     platform::SetThreadName("mw3-test-main");
     const uint32_t main = platform::ThreadId();
@@ -259,6 +360,7 @@ int main()
         free(g_page);
     }
     WriteWatch();
+    g_testDone.store(true, std::memory_order_release);
     Report("== %s: %d check(s) failed", g_failures ? "FAILED" : "ALL PASSED", g_failures);
     return g_failures ? 1 : 0;
 }

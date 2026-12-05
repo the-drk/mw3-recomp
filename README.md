@@ -12,7 +12,7 @@ statically recompiled from **your own Xbox 360 disc**.
 | PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
 | Guest memory (`runtime/ps4/`) | test 2 passed all checks on PS4 (5 Dec 2026) |
 | 16 KB write-watch pages | changed, untested |
-| Game runtime on PS4 (threads, crash handling) | runtime test 1 passed on PS4; real GPU write-watch test 2 pending |
+| Game runtime on PS4 (threads, crash handling) | runtime test 3 passed, including real write-watch; shadow/concurrency test 4 pending |
 | Graphics, audio, controller | not started |
 
 ## Hardware test

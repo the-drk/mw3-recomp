@@ -195,7 +195,7 @@ jobs:
           mkdir -p "$B/stage/sce_sys" out-runtime
           cp "$B/runtime_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
-          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWRT00001 "MW3 Runtime Test" 00.03 MW3RUNTIME "$PWD/out-runtime"
+          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWRT00001 "MW3 Runtime Test" 00.04 MW3RUNTIME "$PWD/out-runtime"
 
       - name: Runtime test ELF for symbolization
         uses: actions/upload-artifact@v4

@@ -9,6 +9,9 @@ and recovery through either window. This does not validate the game's full
 write-watch/crash-handler integration.
 
 ## Done
+- Runtime test 3 passed on console: real GPU tracking through both aliases,
+  independent 16 KiB dirty pages, stamps, WrittenSince, WillWrite and Stop.
+  Three expected write faults, clean exit(0).
 - Runtime test 1 passed on console: detached worker, stack touches, IDs,
   priorities 700/767, recoverable fault and Orbis PC/SP/address decoding.
   Initial worker priority was already 700; scheduling fairness is not tested.
@@ -46,6 +49,11 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 `ps4-deps-v1`. The first run after a cache-key change still performs a full build.
 
 ## Next
+0. Run runtime test **4** (`runtime-test-pkg`, version 00.04). Adds a 512 MiB
+   shadow and simulated submission-completion checks (not real GPU fences),
+   plus 400 concurrent writer/re-arm iterations. A 15-second watchdog attempts
+   to record a timeout and exit if recovery loops. Only one writer is used;
+   this is not exhaustive concurrency or scheduler-fairness validation.
 1. Runtime test 2 passed the thread/context checks but failed guest-memory
    initialization before reaching the watch checks. It had suppressed backend
    errors. The alias-enable call was incorrectly inside a log argument, so
