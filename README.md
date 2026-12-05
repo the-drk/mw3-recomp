@@ -9,7 +9,7 @@ statically recompiled from **your own Xbox 360 disc**.
 
 | Piece | State |
 |---|---|
-| PS4 hardware test (ps4-kit's `kit-test`) | builds in GitHub Actions, not yet run on a console |
+| PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
 | Guest memory (`runtime/ps4/`) | host test with a faked kernel only, not in the PS4 build |
 | 16 KB write-watch pages | changed, untested |
 | Game runtime on PS4 (threads, crash handling) | not started |

@@ -1,7 +1,7 @@
 # PS4 port
 
 Base: this repository + [the-drk/ps4-kit](https://github.com/the-drk/ps4-kit). No game files, ever.
-Nothing here has run on a console.
+`kit-test` passed all checks on a console (5 Dec 2026). None of the port's own code has run there.
 
 ## Done
 - `runtime/ps4/guest_memory_ps4.cpp`: guest address space on direct memory. Host test with a faked kernel:
@@ -9,7 +9,7 @@ Nothing here has run on a console.
 - `memory_watch.h`: 16 KB watch pages on PS4.
 
 ## Next
-1. Run `samples/kit-test` on the PS4 Pro. CI builds the package (`.github/workflows/ps4-kit-test.yml`, SMB/NFS off).
+1. Test the guest memory layout on the console. `kit-test` passed; CI builds the package (`.github/workflows/ps4-kit-test.yml`, SMB/NFS off).
 2. CMake PS4 target (`ps4_kit_app`, `ps4_kit_link_mesa`), x86 level `btver2`, no SDL, no LTO/PGO at first.
 3. `platform.cpp`: threads, priorities (strict on PS4), no `/proc`.
 4. `crash.cpp`, `watchpoint.cpp`, write-watch fault handling: Orbis signal context.
