@@ -15,6 +15,19 @@ include(CTest)
 # Everything registered runs without game files, a disc or a GPU.
 enable_testing()
 if(BUILD_TESTING)
+    # PS4 layout/allocation logic against a Linux memfd-backed fake kernel.
+    # No SDK or game assets; this does not validate Orbis kernel behaviour.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
+        add_executable(ps4-guest-memory-test tests/ps4/guest_memory_ps4_test.cpp
+                       runtime/ps4/guest_memory_ps4.cpp)
+        target_include_directories(ps4-guest-memory-test PRIVATE
+            "${CMAKE_SOURCE_DIR}/tests/ps4/fake" "${CMAKE_SOURCE_DIR}/runtime")
+        target_compile_definitions(ps4-guest-memory-test PRIVATE MW3_TITLE=1)
+        find_package(Threads REQUIRED)
+        target_link_libraries(ps4-guest-memory-test PRIVATE Threads::Threads)
+        add_test(NAME ps4-guest-memory-test COMMAND ps4-guest-memory-test)
+        set_tests_properties(ps4-guest-memory-test PROPERTIES TIMEOUT 60)
+    endif()
     add_executable(xex-header-test tests/xex_header_test.cpp runtime/install/xex.cpp runtime/install/crypto.cpp)
     target_include_directories(xex-header-test PRIVATE "${CMAKE_SOURCE_DIR}")
     add_test(NAME xex-header-test COMMAND xex-header-test)

@@ -10,7 +10,7 @@ statically recompiled from **your own Xbox 360 disc**.
 | Piece | State |
 |---|---|
 | PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
-| Guest memory (`runtime/ps4/`) | test package builds, not yet run on a console |
+| Guest memory (`runtime/ps4/`) | test 1 hit second-window `EBUSY`; aliasing fix in test 2 awaits console retest |
 | 16 KB write-watch pages | changed, untested |
 | Game runtime on PS4 (threads, crash handling) | not started |
 | Graphics, audio, controller | not started |

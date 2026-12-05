@@ -1,12 +1,30 @@
 # PS4 port
 
 Base: this repository + [the-drk/ps4-kit](https://github.com/the-drk/ps4-kit). No game files, ever.
-`kit-test` passed all checks on a console (5 Dec 2026). None of the port's own code has run there.
+`kit-test` passed all checks on a console (5 Dec 2026). Guest memory test 1 ran,
+but failed to map the second physical window with `0x80020010` (`EBUSY`).
+Commit `9c7cd423` enables direct-memory aliasing; test 2 still needs a console result.
 
 ## Done
 - `runtime/ps4/guest_memory_ps4.cpp`: guest address space on direct memory. Host test with a faked kernel:
   `clang++ -std=c++20 -DMW3_TITLE=1 -Itests/ps4/fake -Iruntime tests/ps4/guest_memory_ps4_test.cpp runtime/ps4/guest_memory_ps4.cpp -pthread -o gm && ./gm`
 - `memory_watch.h`: 16 KB watch pages on PS4.
+- PS4 guest-memory host regression test is registered with CTest on Linux and
+  runs under ASan/UBSan in the PS4 workflow. Covers bounds, aliasing, late
+  commits, allocation failure and releasing an allocation after map failure.
+
+## Host regression test (no SDK or game files)
+
+```sh
+cmake -S . -B build-host -G Ninja -DMW2_TESTS_ONLY=ON -DBUILD_TESTING=ON \
+  -DCMAKE_CXX_COMPILER=clang++ \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+cmake --build build-host --target ps4-guest-memory-test
+ctest --test-dir build-host -R '^ps4-guest-memory-test$' --output-on-failure
+```
+
+The fake kernel uses a memfd (or an unlinked temporary file on older Linux
+kernels). A passing host test does not validate Orbis direct-memory behaviour.
 
 ## Next
 1. Test the guest memory layout on the console. `kit-test` passed; CI builds the package (`.github/workflows/ps4-kit-test.yml`, SMB/NFS off).

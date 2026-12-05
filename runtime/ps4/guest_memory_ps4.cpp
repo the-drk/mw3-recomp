@@ -13,6 +13,7 @@ size_t sceKernelGetDirectMemorySize(void);
 int32_t sceKernelEnableDmemAliasing(void);
 int32_t sceKernelReserveVirtualRange(void** addr, size_t len, int flags, size_t align);
 int32_t sceKernelAllocateDirectMemory(off_t start, off_t end, size_t len, size_t align, int type, off_t* out);
+int32_t sceKernelReleaseDirectMemory(off_t start, size_t len);
 int32_t sceKernelMapDirectMemory(void** addr, size_t len, int prot, int flags, off_t phys, size_t align);
 }
 
@@ -61,6 +62,9 @@ bool guest::Commit(uint32_t address, uint32_t size)
 {
     if (!size) return true;
     std::lock_guard<std::mutex> guard(g_lock);
+    // Check before rounding or indexing: a 32-bit start and size can describe
+    // a range past the reservation. The final byte at 0xFFFFFFFF is valid.
+    if (!g_base || uint64_t(address) + size > kSpace) return false;
     const uint64_t end = (uint64_t(address) + size + kChunk - 1) / kChunk;
     for (uint64_t c = address / kChunk; c < end; )
     {
@@ -69,7 +73,13 @@ bool guest::Commit(uint32_t address, uint32_t size)
         while (last < end && !g_mapped[last]) ++last;
         const size_t length = size_t((last - c) * kChunk);
         off_t phys = 0;
-        if (!Allocate(length, phys) || !Map(c * kChunk, length, phys)) return false;
+        if (!Allocate(length, phys)) return false;
+        if (!Map(c * kChunk, length, phys))
+        {
+            const int32_t result = sceKernelReleaseDirectMemory(phys, length);
+            if (result != 0) LOGE("ps4: releasing unmapped direct memory failed (0x%x)", unsigned(result));
+            return false;
+        }
         c = last;
     }
     return true;

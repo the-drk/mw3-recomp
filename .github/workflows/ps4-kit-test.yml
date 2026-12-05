@@ -6,12 +6,25 @@ on:
   workflow_dispatch:
   push:
     branches: [ps4-port]
-    paths: [.github/workflows/ps4-kit-test.yml, 'runtime/ps4/**', 'tests/ps4/**', runtime/guest_memory.h]
+    paths: [.github/workflows/ps4-kit-test.yml, CMakeLists.txt, 'runtime/ps4/**', 'tests/ps4/**', runtime/guest_memory.h]
 
 permissions:
   contents: read
 
 jobs:
+  host-memory-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guest memory regression tests (fake kernel, ASan/UBSan)
+        run: |
+          cmake -S . -B build-host -G Ninja -DMW2_TESTS_ONLY=ON -DBUILD_TESTING=ON \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build-host --target ps4-guest-memory-test
+          ctest --test-dir build-host -R '^ps4-guest-memory-test$' --output-on-failure
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -39,6 +52,23 @@ jobs:
           sudo mkdir -p /opt
           sudo docker cp "$id:/opt/pacbrew" /opt/pacbrew
           docker rm "$id"
+
+      # The kit otherwise streams curl straight into tar without retries. A
+      # reset can leave libcxx/ present but incomplete, so stage and validate
+      # the entire archive before exposing the source tree to its build script.
+      - name: LLVM runtime sources (retryable download)
+        run: |
+          LLVM_VER=21.1.6
+          PSB="$HOME/ps4kit-build"
+          mkdir -p "$PSB/src"
+          archive="$RUNNER_TEMP/llvm-project-$LLVM_VER.src.tar.xz"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 30 --max-time 900 \
+            --output "$archive" \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VER/llvm-project-$LLVM_VER.src.tar.xz"
+          xz --test "$archive"
+          tar -xJf "$archive" -C "$PSB/src" \
+            "llvm-project-$LLVM_VER.src/"{runtimes,libcxx,libcxxabi,libunwind,libc,cmake,llvm/cmake,llvm/utils/lit,llvm/utils/llvm-lit,third-party}
 
       - name: Sysroot and libc++
         run: |
