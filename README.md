@@ -10,7 +10,7 @@ statically recompiled from **your own Xbox 360 disc**.
 | Piece | State |
 |---|---|
 | PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
-| Guest memory (`runtime/ps4/`) | host test with a faked kernel only, not in the PS4 build |
+| Guest memory (`runtime/ps4/`) | test package builds, not yet run on a console |
 | 16 KB write-watch pages | changed, untested |
 | Game runtime on PS4 (threads, crash handling) | not started |
 | Graphics, audio, controller | not started |
@@ -29,6 +29,12 @@ This test is not the game and needs no game files.
 4. Copy `/data/ps4-kit/kit-test.log` off the console over FTP.
 
 For a crash, freeze or install error, note what happened, the error code and the firmware version.
+
+## Guest memory test
+
+From the same run, download `guest-memory-test-pkg`, install it and start
+**MW3 Guest Memory Test**. It shows no results on screen and exits by itself.
+Copy `/data/mw3-ps4/guest-test.log` off the console.
 
 ## Building
 
