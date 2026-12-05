@@ -26,6 +26,19 @@ ctest --test-dir build-host -R '^ps4-guest-memory-test$' --output-on-failure
 The fake kernel uses a memfd (or an unlinked temporary file on older Linux
 kernels). A passing host test does not validate Orbis direct-memory behaviour.
 
+## CI caches
+
+The PS4 workflow caches the PacBrew SDK and built libc++/Mesa dependencies.
+Dependency caches are saved before the test builds, so a packaging failure does
+not throw them away. Test compilations use a separate rolling ccache; test
+executables and packages are still linked/created from the current checkout.
+
+Dependency keys include the runner platform, toolchain version, SDK cache key,
+and hashes of the kit's toolchain/GPU/CMake files. No partial dependency-cache
+fallback is used. To refresh PacBrew's mutable `latest` image, increment the
+`ps4-sdk-v1` epoch in the workflow; to force a dependency rebuild, increment
+`ps4-deps-v1`. The first run after a cache-key change still performs a full build.
+
 ## Next
 1. Test the guest memory layout on the console. `kit-test` passed; CI builds the package (`.github/workflows/ps4-kit-test.yml`, SMB/NFS off).
 2. CMake PS4 target (`ps4_kit_app`, `ps4_kit_link_mesa`), x86 level `btver2`, no SDL, no LTO/PGO at first.

@@ -43,20 +43,64 @@ jobs:
         run: |
           wget -qO llvm.sh https://apt.llvm.org/llvm.sh
           sudo bash llvm.sh 21
-          sudo apt-get install -y lld-21 llvm-21 ninja-build cmake glslang-tools pkg-config python3-venv
+          sudo apt-get install -y lld-21 llvm-21 ninja-build cmake glslang-tools pkg-config python3-venv ccache
+
+      # Increment these epochs when intentionally refreshing external inputs.
+      # No fallback keys: never mix SDK/toolchain or Mesa patch revisions.
+      - name: Restore OpenOrbis SDK
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/pacbrew-cache
+          key: ps4-sdk-v1-${{ runner.os }}-${{ runner.arch }}-pacbrew
 
       # PacBrew's OpenOrbis, copied out of an unofficial community image.
       - name: OpenOrbis from PacBrew
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         run: |
           id=$(docker create xfangfang/pacbrew:latest true)
-          sudo mkdir -p /opt
-          sudo docker cp "$id:/opt/pacbrew" /opt/pacbrew
+          docker cp "$id:/opt/pacbrew" "$HOME/pacbrew-cache"
           docker rm "$id"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/pacbrew-cache"
+
+      - name: Save OpenOrbis SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/pacbrew-cache
+          key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
+
+      - name: Install cached SDK and prepare kit
+        run: |
+          sudo mkdir -p /opt
+          sudo ln -s "$HOME/pacbrew-cache" /opt/pacbrew
+          ln -s "$GITHUB_WORKSPACE/ps4-kit" "$HOME/ps4-kit"
+          chmod +x ps4-kit/toolchain/*.sh ps4-kit/gpu/*.sh ps4-kit/scripts/*.sh
+          sed -i "s/foreach (fn openat fstatat/foreach (fn getaddrinfo openat fstatat/" ps4-kit/ps4-kit.cmake
+
+      - name: Restore built PS4 dependencies
+        id: deps-cache
+        uses: actions/cache/restore@v4
+        with:
+          # Mesa is consumed directly from its build tree, not an install tree.
+          # Keep its sources/generated headers and Python tools at stable paths.
+          # Test build directories are deliberately not cached.
+          path: |
+            ~/ps4kit-build/sysroot
+            ~/ps4kit-build/build/mesa
+            ~/ps4kit-build/src/mesa
+            ~/ps4kit-build/src/libdrm
+            ~/ps4kit-build/mesa-venv
+            ~/ps4kit-build/mesa-pkgconfig
+            ~/ps4kit-build/mesa-ps4-cross.ini
+            ~/ps4kit-build/host-tools
+          key: ps4-deps-v1-${{ runner.os }}-${{ runner.arch }}-clang21-llvm21.1.6-${{ steps.sdk-cache.outputs.cache-primary-key }}-${{ hashFiles('ps4-kit/toolchain/**', 'ps4-kit/gpu/**', 'ps4-kit/ps4-kit.cmake') }}
 
       # The kit otherwise streams curl straight into tar without retries. A
       # reset can leave libcxx/ present but incomplete, so stage and validate
       # the entire archive before exposing the source tree to its build script.
       - name: LLVM runtime sources (retryable download)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         run: |
           LLVM_VER=21.1.6
           PSB="$HOME/ps4kit-build"
@@ -71,27 +115,58 @@ jobs:
             "llvm-project-$LLVM_VER.src/"{runtimes,libcxx,libcxxabi,libunwind,libc,cmake,llvm/cmake,llvm/utils/lit,llvm/utils/llvm-lit,third-party}
 
       - name: Sysroot and libc++
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         run: |
           # seed-build-tree.sh expects an existing port's sysroot, so lay the tree out here.
           PSB="$HOME/ps4kit-build"
           mkdir -p "$PSB"/{src,build,out,logs,oelf,host-tools/bin,sysroot/lib}
-          ln -s "$GITHUB_WORKSPACE/ps4-kit" "$HOME/ps4-kit"
-          chmod +x ps4-kit/toolchain/*.sh ps4-kit/gpu/*.sh ps4-kit/scripts/*.sh   # committed without the bit
-          # With netfs off, nothing loads the C library member behind this wrapped name.
-          sed -i "s/foreach (fn openat fstatat/foreach (fn getaddrinfo openat fstatat/" ps4-kit/ps4-kit.cmake
           z=$(find /opt/pacbrew -name libz.a | head -1)
           test -n "$z"
           cp "$z" "$PSB/sysroot/lib/"
           bash ~/ps4-kit/toolchain/build-libcxx.sh
 
       - name: Mesa (RADV)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         run: bash ~/ps4-kit/gpu/build-mesa.sh
+
+      - name: Save built PS4 dependencies before test builds
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/ps4kit-build/sysroot
+            ~/ps4kit-build/build/mesa
+            ~/ps4kit-build/src/mesa
+            ~/ps4kit-build/src/libdrm
+            ~/ps4kit-build/mesa-venv
+            ~/ps4kit-build/mesa-pkgconfig
+            ~/ps4kit-build/mesa-ps4-cross.ini
+            ~/ps4kit-build/host-tools
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Prepare test build directories
+        run: mkdir -p "$HOME/ps4kit-build"/{build,logs,out,oelf,host-tools/bin}
+
+      - name: Restore test compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ps4-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.deps-cache.outputs.cache-primary-key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ps4-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.deps-cache.outputs.cache-primary-key }}-
+
+      - name: Configure compiler cache
+        run: |
+          ccache --set-config=max_size=500M
+          ccache --set-config=compiler_check=content
+          ccache --zero-stats
 
       - name: kit-test package
         run: |
           source ~/ps4-kit/toolchain/env.sh
           B="$PSB/build/kit-test"
-          ps4_cmake -S ~/ps4-kit/samples/kit-test -B "$B" -G Ninja -DKIT_TEST_VERSION=00.01 -DPS4_KIT_NETFS=OFF
+          ps4_cmake -S ~/ps4-kit/samples/kit-test -B "$B" -G Ninja -DKIT_TEST_VERSION=00.01 -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           ninja -C "$B"
           mkdir -p "$B/stage/sce_sys" out
           cp "$B/kit_test_eboot/eboot.bin" "$B/stage/"
@@ -102,12 +177,17 @@ jobs:
         run: |
           source ~/ps4-kit/toolchain/env.sh
           B="$PSB/build/guest-test"
-          ps4_cmake -S port/tests/ps4/guest-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF
+          ps4_cmake -S port/tests/ps4/guest-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           ninja -C "$B"
           mkdir -p "$B/stage/sce_sys" out-guest
           cp "$B/guest_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
           NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWGM00001 "MW3 Guest Memory Test" 00.02 MW3GUESTMEM "$PWD/out-guest"
+
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
 
       - uses: actions/upload-artifact@v4
         with:
