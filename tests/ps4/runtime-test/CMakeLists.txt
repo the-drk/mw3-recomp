@@ -1,0 +1,13 @@
+cmake_minimum_required(VERSION 3.20)
+project(runtime_test C CXX ASM)
+include(${PS4_KIT}/ps4-kit.cmake)
+set(root ${CMAKE_CURRENT_LIST_DIR}/../../..)
+add_executable(runtime_test main.cpp ${root}/runtime/ps4/platform_ps4.cpp)
+target_compile_features(runtime_test PRIVATE cxx_std_20)
+target_compile_options(runtime_test PRIVATE -fno-omit-frame-pointer)
+target_include_directories(runtime_test PRIVATE ${root}/runtime ${PS4_KIT}/runtime)
+ps4_kit_app(runtime_test)
+foreach (fn getaddrinfo open close stat lstat mkdir rmdir unlink rename access getcwd chdir fchdir
+        fstatat openat unlinkat fchmodat utimensat realpath readlink statvfs fstatvfs)
+    target_link_options(runtime_test PRIVATE "LINKER:--undefined=${fn}")
+endforeach ()

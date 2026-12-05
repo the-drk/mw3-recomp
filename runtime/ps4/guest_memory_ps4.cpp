@@ -1,4 +1,4 @@
-// PS4 backend for runtime/guest_memory.h. NOT YET RUN ON A CONSOLE.
+// PS4 backend for runtime/guest_memory.h. Guest test 2 passed on console (5 Dec 2026).
 // The PS4 has no memfd and no overcommit, so the guest space is reserved once
 // and backed with direct memory: the physical bank is one allocation mapped at
 // both windows, everything else is mapped in 64 KiB chunks.

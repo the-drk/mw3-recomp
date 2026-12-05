@@ -1,0 +1,168 @@
+// Asset-free Orbis runtime probe. No intentional fatal crash; unexpected faults
+// go back to ps4-kit's original handler. Results survive a later failure.
+#include "platform.h"
+#include "ps4/signal_context.h"
+#include "ps4_kit_diag.h"
+#include <atomic>
+#include <cstdarg>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <csignal>
+#include <pthread.h>
+#include <sched.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+PS4_DIAG_DATA_DIR("/data/mw3-ps4");
+extern "C" void* memalign(size_t, size_t);
+extern "C" int sceKernelDebugOutText(int, const char*);
+extern "C" void* mw3_scePthreadSelf(void) __asm__("scePthreadSelf");
+extern "C" int mw3_scePthreadGetprio(void*, int*) __asm__("scePthreadGetprio");
+extern "C" char __text_start[], __eh_frame_start[];
+
+namespace
+{
+    FILE* g_file = nullptr;
+    int g_failures = 0;
+    constexpr size_t kPage = 16384;
+    struct Result
+    {
+        std::atomic<bool> done{false};
+        uint32_t tid = 0;
+        bool main = true, stack = false;
+        int initial = -1, lower = -1, idle = -1;
+    } g_worker;
+    ps4signal::Action g_old[2];
+    void* g_page = nullptr;
+    volatile sig_atomic_t g_faults = 0, g_recovered = 0;
+    uint64_t g_pc = 0, g_sp = 0, g_address = 0;
+
+    void Report(const char* fmt, ...)
+    {
+        char line[512];
+        va_list args;
+        va_start(args, fmt);
+        vsnprintf(line, sizeof line, fmt, args);
+        va_end(args);
+        if (g_file) { fprintf(g_file, "%s\n", line); fflush(g_file); }
+        sceKernelDebugOutText(0, line);
+        sceKernelDebugOutText(0, "\n");
+    }
+    void Check(bool ok, const char* name)
+    {
+        Report("%s %s", ok ? "PASS" : "FAIL", name);
+        if (!ok) ++g_failures;
+    }
+    int Priority()
+    {
+        int value = -1;
+        return mw3_scePthreadGetprio(mw3_scePthreadSelf(), &value) ? -1 : value;
+    }
+    __attribute__((noinline)) bool TouchStack()
+    {
+        volatile unsigned char bytes[256 * 1024];
+        for (size_t i = 0; i < sizeof bytes; i += kPage) bytes[i] = unsigned(i / kPage);
+        for (size_t i = 0; i < sizeof bytes; i += kPage)
+            if (bytes[i] != unsigned(i / kPage)) return false;
+        return true;
+    }
+    void Worker(void*)
+    {
+        g_worker.tid = platform::ThreadId();
+        g_worker.main = platform::IsMainThread();
+        g_worker.stack = TouchStack();
+        g_worker.initial = Priority();
+        platform::LowerThreadPriority();
+        g_worker.lower = Priority();
+        platform::IdleThreadPriority();
+        g_worker.idle = Priority();
+        g_worker.done.store(true, std::memory_order_release);
+    }
+    void Fault(int signal, void* info, void* context)
+    {
+        if (info && context && g_faults == 0 && ps4signal::Address(info) == reinterpret_cast<uintptr_t>(g_page))
+        {
+            g_address = ps4signal::Address(info);
+            g_pc = ps4signal::Pc(context);
+            g_sp = ps4signal::Sp(context);
+            g_faults = 1;
+            // Same operation already validated by guest-test, no allocation or
+            // stdio in the handler. Returning retries the store, not skips it.
+            if (mprotect(g_page, kPage, PROT_READ | PROT_WRITE) == 0)
+            {
+                g_recovered = 1;
+                return;
+            }
+        }
+        // Restore the kit handler; a synchronous fault retries into it.
+        mw3_ps4_sigaction(signal, &g_old[signal == ps4signal::kBus], nullptr);
+    }
+}
+
+int main()
+{
+    mkdir("/data/mw3-ps4", 0777);
+    g_file = fopen("/data/mw3-ps4/runtime-test.log", "w");
+    Report("mw3 ps4 runtime test 1");
+    platform::Initialise();
+    platform::SetThreadName("mw3-test-main");
+    const uint32_t main = platform::ThreadId();
+    Check(main != 0 && platform::IsMainThread(), "main thread identity");
+    Check(!platform::StartThread(nullptr, nullptr, 0, nullptr), "reject null thread entry");
+    Check(!platform::StartThread(Worker, nullptr, size_t(-1), "invalid"), "reject overflowing stack size");
+    Report("step: detached worker with 2 MiB stack");
+    const bool started = platform::StartThread(Worker, nullptr, 2 * 1024 * 1024, "mw3-test-worker");
+    Check(started, "create detached runtime thread");
+    // Sleeping lets strict-priority background work run; never spin on a
+    // lower-priority worker. Static result storage also survives a timeout.
+    for (int i = 0; started && i < 500 && !g_worker.done.load(std::memory_order_acquire); ++i) usleep(10000);
+    const bool done = g_worker.done.load(std::memory_order_acquire);
+    Check(done, "worker completes within 5 seconds");
+    if (done)
+    {
+        Check(g_worker.tid != 0 && g_worker.tid != main && !g_worker.main, "worker has distinct non-main identity");
+        Check(g_worker.stack, "touch and verify 256 KiB of worker stack");
+        Report("priorities: initial %d, lower %d, idle %d", g_worker.initial, g_worker.lower, g_worker.idle);
+        Check(g_worker.lower == 700 && g_worker.idle == 767, "Orbis background and idle priorities round-trip");
+    }
+
+    Report("step: controlled write fault and Orbis context");
+    g_page = memalign(kPage, kPage);
+    Check(g_page != nullptr, "allocate aligned fault-test page");
+    if (g_page)
+    {
+        ps4signal::Action action{};
+        action.handler = Fault;
+        action.flags = ps4signal::kSiginfo | ps4signal::kOnStack;
+        const bool segv = mw3_ps4_sigaction(ps4signal::kSegv, &action, &g_old[0]) == 0;
+        const bool bus = mw3_ps4_sigaction(ps4signal::kBus, &action, &g_old[1]) == 0;
+        Check(segv && bus, "install recoverable handlers preserving kit crash handlers");
+        if (segv && bus)
+        {
+            const bool protectedPage = mprotect(g_page, kPage, PROT_READ) == 0;
+            Check(protectedPage, "protect fault-test page");
+            if (protectedPage)
+            {
+                *static_cast<volatile uint8_t*>(g_page) = 0x5A;
+                Check(g_faults == 1 && g_recovered && *static_cast<volatile uint8_t*>(g_page) == 0x5A,
+                      "fault recovers and retries the original store");
+                Report("fault: address 0x%llx, pc 0x%llx, sp 0x%llx",
+                       (unsigned long long)g_address, (unsigned long long)g_pc, (unsigned long long)g_sp);
+                const uintptr_t stackHere = reinterpret_cast<uintptr_t>(&action);
+                const uint64_t stackDistance = g_sp > stackHere ? g_sp - stackHere : stackHere - g_sp;
+                Check(g_address == reinterpret_cast<uintptr_t>(g_page) &&
+                      g_pc >= reinterpret_cast<uintptr_t>(__text_start) &&
+                      g_pc < reinterpret_cast<uintptr_t>(__eh_frame_start) && stackDistance < 1024 * 1024,
+                      "decode Orbis fault address, PC and SP");
+            }
+        }
+        if (segv) mw3_ps4_sigaction(ps4signal::kSegv, &g_old[0], nullptr);
+        if (bus) mw3_ps4_sigaction(ps4signal::kBus, &g_old[1], nullptr);
+        mprotect(g_page, kPage, PROT_READ | PROT_WRITE);
+        free(g_page);
+    }
+    Report("== %s: %d check(s) failed", g_failures ? "FAILED" : "ALL PASSED", g_failures);
+    return g_failures ? 1 : 0;
+}

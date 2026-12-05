@@ -15,6 +15,9 @@ include(CTest)
 # Everything registered runs without game files, a disc or a GPU.
 enable_testing()
 if(BUILD_TESTING)
+    add_executable(ps4-signal-context-test tests/ps4/signal_context_test.cpp)
+    target_include_directories(ps4-signal-context-test PRIVATE "${CMAKE_SOURCE_DIR}/runtime")
+    add_test(NAME ps4-signal-context-test COMMAND ps4-signal-context-test)
     # PS4 layout/allocation logic against a Linux memfd-backed fake kernel.
     # No SDK or game assets; this does not validate Orbis kernel behaviour.
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)

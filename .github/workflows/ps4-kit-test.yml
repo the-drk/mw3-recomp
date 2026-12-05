@@ -22,8 +22,8 @@ jobs:
           cmake -S . -B build-host -G Ninja -DMW2_TESTS_ONLY=ON -DBUILD_TESTING=ON \
             -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
-          cmake --build build-host --target ps4-guest-memory-test
-          ctest --test-dir build-host -R '^ps4-guest-memory-test$' --output-on-failure
+          cmake --build build-host --target ps4-guest-memory-test ps4-signal-context-test
+          ctest --test-dir build-host -R '^ps4-(guest-memory|signal-context)-test$' --output-on-failure
 
   build:
     runs-on: ubuntu-24.04
@@ -120,7 +120,7 @@ jobs:
           # seed-build-tree.sh expects an existing port's sysroot, so lay the tree out here.
           PSB="$HOME/ps4kit-build"
           mkdir -p "$PSB"/{src,build,out,logs,oelf,host-tools/bin,sysroot/lib}
-          z=$(find /opt/pacbrew -name libz.a | head -1)
+          z=$(find -L /opt/pacbrew -name libz.a -print -quit)
           test -n "$z"
           cp "$z" "$PSB/sysroot/lib/"
           bash ~/ps4-kit/toolchain/build-libcxx.sh
@@ -184,6 +184,31 @@ jobs:
           cp "$B/guest_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
           NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWGM00001 "MW3 Guest Memory Test" 00.02 MW3GUESTMEM "$PWD/out-guest"
+
+      - name: runtime test package
+        run: |
+          source ~/ps4-kit/toolchain/env.sh
+          B="$PSB/build/runtime-test"
+          ps4_cmake -S port/tests/ps4/runtime-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ninja -C "$B"
+          mkdir -p "$B/stage/sce_sys" out-runtime
+          cp "$B/runtime_test_eboot/eboot.bin" "$B/stage/"
+          cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
+          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWRT00001 "MW3 Runtime Test" 00.01 MW3RUNTIME "$PWD/out-runtime"
+
+      - name: Runtime test ELF for symbolization
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-test-elf
+          path: ~/ps4kit-build/build/runtime-test/runtime_test
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-test-pkg
+          path: out-runtime/*.pkg
+          if-no-files-found: error
 
       - name: Compiler cache statistics
         if: always()

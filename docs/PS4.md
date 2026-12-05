@@ -3,7 +3,10 @@
 Base: this repository + [the-drk/ps4-kit](https://github.com/the-drk/ps4-kit). No game files, ever.
 `kit-test` passed all checks on a console (5 Dec 2026). Guest memory test 1 ran,
 but failed to map the second physical window with `0x80020010` (`EBUSY`).
-Commit `9c7cd423` enables direct-memory aliasing; test 2 still needs a console result.
+Commit `9c7cd423` enables direct-memory aliasing; test 2 passed all checks on
+console (5 Dec 2026): reservation, both aliases, heap, late commits, protection
+and recovery through either window. This does not validate the game's full
+write-watch/crash-handler integration.
 
 ## Done
 - `runtime/ps4/guest_memory_ps4.cpp`: guest address space on direct memory. Host test with a faked kernel:
@@ -40,7 +43,14 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 `ps4-deps-v1`. The first run after a cache-key change still performs a full build.
 
 ## Next
-1. Test the guest memory layout on the console. `kit-test` passed; CI builds the package (`.github/workflows/ps4-kit-test.yml`, SMB/NFS off).
+1. Run `runtime-test-pkg` on console. `runtime/ps4/platform_ps4.cpp` implements
+   detached threads with explicit rounded stack sizes, thread naming/IDs and
+   Orbis priorities (700 background, 767 idle). Unsupported telemetry/module
+   loading returns unavailable; affinity remains scheduler-managed.
+   `runtime/ps4/signal_context.h` decodes the pinned kit's Orbis ABI. The test
+   saves/restores the kit's crash handlers around a recoverable page-write
+   fault, checks PC/SP/address, and logs to `/data/mw3-ps4/runtime-test.log`.
+   Full `crash.cpp`, watchpoint and GPU write-watch integration is still pending.
 2. CMake PS4 target (`ps4_kit_app`, `ps4_kit_link_mesa`), x86 level `btver2`, no SDL, no LTO/PGO at first.
 3. `platform.cpp`: threads, priorities (strict on PS4), no `/proc`.
 4. `crash.cpp`, `watchpoint.cpp`, write-watch fault handling: Orbis signal context.
@@ -49,6 +59,5 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 7. Game build from the user's own disc, locally only.
 
 ## To verify on hardware
-- Direct memory may be mapped twice (the aliased physical windows).
-- The 4 GiB reservation succeeds.
-- `mprotect` write-watch works on direct memory.
+- Runtime thread/priority and signal-context test (new package).
+- Full runtime write-watch integration, beyond guest-test's controlled faults.

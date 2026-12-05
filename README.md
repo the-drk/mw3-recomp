@@ -10,9 +10,9 @@ statically recompiled from **your own Xbox 360 disc**.
 | Piece | State |
 |---|---|
 | PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
-| Guest memory (`runtime/ps4/`) | test 1 hit second-window `EBUSY`; aliasing fix in test 2 awaits console retest |
+| Guest memory (`runtime/ps4/`) | test 2 passed all checks on PS4 (5 Dec 2026) |
 | 16 KB write-watch pages | changed, untested |
-| Game runtime on PS4 (threads, crash handling) | not started |
+| Game runtime on PS4 (threads, crash handling) | asset-free runtime test added; console validation pending |
 | Graphics, audio, controller | not started |
 
 ## Hardware test
@@ -35,6 +35,13 @@ For a crash, freeze or install error, note what happened, the error code and the
 From the same run, download `guest-memory-test-pkg`, install it and start
 **MW3 Guest Memory Test**. It shows no results on screen and exits by itself.
 Copy `/data/mw3-ps4/guest-test.log` off the console.
+
+## Runtime test
+
+Download `runtime-test-pkg` from a successful **ps4-kit-test** workflow run,
+extract and install it, then launch **MW3 Runtime Test**. It exits automatically
+and writes `/data/mw3-ps4/runtime-test.log`. Send that log; if it crashes, also
+send `/data/mw3-ps4/crash.log` and `boot-trace.log`. This is not a game build.
 
 ## Building
 
