@@ -24,9 +24,10 @@ static int g_allocations = 0;
 static int g_releases = 0;
 static bool g_failAllocate = false;
 static bool g_failMap = false;
+static int g_aliasingCalls = 0;
 extern "C" {
 size_t sceKernelGetDirectMemorySize(void) { return 0x120000000ull; }
-int32_t sceKernelEnableDmemAliasing(void) { return 0; }
+int32_t sceKernelEnableDmemAliasing(void) { ++g_aliasingCalls; return 0; }
 int32_t sceKernelReserveVirtualRange(void** a, size_t len, int, size_t)
 { *a = mmap(nullptr, len, PROT_NONE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0); return *a == MAP_FAILED; }
 int32_t sceKernelAllocateDirectMemory(off_t, off_t, size_t len, size_t, int, off_t* out)
@@ -57,6 +58,7 @@ int main()
     CHECK(!guest::Commit(0, 1) && g_allocations == 0);
     uint8_t* base = guest::Initialise();
     CHECK(base);
+    CHECK(g_aliasingCalls == 1); // required even with MW2_NO_LOGGING
     base[0xA0001234u] = 42;  CHECK(base[0xC0001234u] == 42);   // the two windows alias
     base[0xDFFFFFFFu] = 7;   CHECK(base[0xBFFFFFFFu] == 7);
     CHECK(base[0] == 0);

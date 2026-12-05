@@ -3,7 +3,15 @@
 // and backed with direct memory: the physical bank is one allocation mapped at
 // both windows, everything else is mapped in 64 KiB chunks.
 #include "guest_memory.h"
+#ifdef MW3_PS4_MEMORY_TEST_LOG
+// Asset-free probes need allocation errors in their results file, even when
+// the rest of the runtime's logging is disabled.
+extern void mw3_ps4_memory_log(const char*, ...) __attribute__((format(printf, 1, 2)));
+#define LOGI(...) mw3_ps4_memory_log(__VA_ARGS__)
+#define LOGE(...) mw3_ps4_memory_log(__VA_ARGS__)
+#else
 #include "log.h"
+#endif
 #include <ppc_config.h>
 #include <sys/types.h>
 #include <mutex>
@@ -34,9 +42,10 @@ namespace
 
     bool Allocate(size_t size, off_t& phys)
     {
-        const int32_t result = sceKernelAllocateDirectMemory(0, off_t(sceKernelGetDirectMemorySize()), size,
+        const size_t available = sceKernelGetDirectMemorySize();
+        const int32_t result = sceKernelAllocateDirectMemory(0, off_t(available), size,
                                                              kChunk, kWriteBackOnion, &phys);
-        if (result != 0) LOGE("ps4: no %zu bytes of direct memory (0x%x)", size, unsigned(result));
+        if (result != 0) LOGE("ps4: no %zu bytes of direct memory (0x%x; total %zu)", size, unsigned(result), available);
         return result == 0;
     }
 
@@ -91,15 +100,20 @@ bool guest::CommitOnTouch(const void*) { return false; }
 uint8_t* guest::Initialise()
 {
     void* base = reinterpret_cast<void*>(0x1000000000ull);   // a hint
-    if (sceKernelReserveVirtualRange(&base, kSpace, 0, kChunk) != 0)
+    const int32_t reserved = sceKernelReserveVirtualRange(&base, kSpace, 0, kChunk);
+    if (reserved != 0)
     {
-        LOGE("ps4: could not reserve the 4 GiB guest space");
+        LOGE("ps4: could not reserve the 4 GiB guest space (0x%x; address %p)", unsigned(reserved), base);
         return nullptr;
     }
     g_base = static_cast<uint8_t*>(base);
+    LOGI("ps4: reserved 4 GiB at %p", base);
 
     // Without this the kernel answers EBUSY to a second mapping of direct memory.
-    LOGI("ps4: sceKernelEnableDmemAliasing = 0x%x", unsigned(sceKernelEnableDmemAliasing()));
+    // Logging can compile to nothing: the required kernel call must not be
+    // hidden in a log argument (runtime test 2 exposed this with logging off).
+    const int32_t aliasing = sceKernelEnableDmemAliasing();
+    LOGI("ps4: sceKernelEnableDmemAliasing = 0x%x", unsigned(aliasing));
 
     const size_t bank = size_t(kPhysicalEnd - kPhysicalBase);
     off_t phys = 0;

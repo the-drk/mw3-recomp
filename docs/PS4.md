@@ -46,7 +46,12 @@ fallback is used. To refresh PacBrew's mutable `latest` image, increment the
 `ps4-deps-v1`. The first run after a cache-key change still performs a full build.
 
 ## Next
-1. Run runtime test **2** (`runtime-test-pkg`, package version 00.02) on console.
+1. Runtime test 2 passed the thread/context checks but failed guest-memory
+   initialization before reaching the watch checks. It had suppressed backend
+   errors. The alias-enable call was incorrectly inside a log argument, so
+   disabled logging removed the kernel call. It is now unconditional.
+   Run runtime test **3** (`runtime-test-pkg`, version 00.03), which
+   records reservation/allocation/mapping error codes in `runtime-test.log`.
    It links the real `runtime/gpu/memory_watch.cpp` and direct-memory backend,
    with tracking enabled but no extra shadow allocation. Tests cover both
    aliases, 16 KiB boundaries, dirty stamps/`WrittenSince`, re-arming,

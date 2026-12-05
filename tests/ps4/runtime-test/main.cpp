@@ -186,11 +186,21 @@ namespace
     }
 }
 
+void mw3_ps4_memory_log(const char* fmt, ...)
+{
+    char text[512];
+    va_list args;
+    va_start(args, fmt);
+    vsnprintf(text, sizeof text, fmt, args);
+    va_end(args);
+    Report("%s", text);
+}
+
 int main()
 {
     mkdir("/data/mw3-ps4", 0777);
     g_file = fopen("/data/mw3-ps4/runtime-test.log", "w");
-    Report("mw3 ps4 runtime test 2 (real GPU write-watch)");
+    Report("mw3 ps4 runtime test 3 (write-watch mapping diagnostics)");
     platform::Initialise();
     platform::SetThreadName("mw3-test-main");
     const uint32_t main = platform::ThreadId();

@@ -25,7 +25,7 @@ if(BUILD_TESTING)
                        runtime/ps4/guest_memory_ps4.cpp)
         target_include_directories(ps4-guest-memory-test PRIVATE
             "${CMAKE_SOURCE_DIR}/tests/ps4/fake" "${CMAKE_SOURCE_DIR}/runtime")
-        target_compile_definitions(ps4-guest-memory-test PRIVATE MW3_TITLE=1)
+        target_compile_definitions(ps4-guest-memory-test PRIVATE MW3_TITLE=1 MW2_NO_LOGGING=1)
         find_package(Threads REQUIRED)
         target_link_libraries(ps4-guest-memory-test PRIVATE Threads::Threads)
         add_test(NAME ps4-guest-memory-test COMMAND ps4-guest-memory-test)

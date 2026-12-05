@@ -5,7 +5,7 @@ set(root ${CMAKE_CURRENT_LIST_DIR}/../../..)
 add_executable(runtime_test main.cpp ${root}/runtime/ps4/platform_ps4.cpp
     ${root}/runtime/ps4/guest_memory_ps4.cpp ${root}/runtime/gpu/memory_watch.cpp)
 target_compile_features(runtime_test PRIVATE cxx_std_20)
-target_compile_definitions(runtime_test PRIVATE MW3_TITLE=1 MW2_NO_LOGGING=1 MW2_DIAGNOSTICS=0)
+target_compile_definitions(runtime_test PRIVATE MW3_TITLE=1 MW2_NO_LOGGING=1 MW2_DIAGNOSTICS=0 MW3_PS4_MEMORY_TEST_LOG=1)
 target_compile_options(runtime_test PRIVATE -fno-omit-frame-pointer)
 target_include_directories(runtime_test PRIVATE ${root}/tests/ps4/fake ${root}/runtime ${PS4_KIT}/runtime)
 ps4_kit_app(runtime_test)
