@@ -78,7 +78,8 @@ class ReadmeClipsTest(unittest.TestCase):
     def test_every_readme_shows_its_clip(self):
         # The private repository has the eight READMEs. A public mirror has its own game's only, as README.md (tools/release/release.py
         # renames that one and drops the others), and this file cannot tell which game that is: it has to show one clip of the eight.
-        present = {game: name for game, name in README.items() if (ROOT / name).is_file()}
+        # README.md here is the PS4 port's own and shows no clip.
+        present = {game: name for game, name in README.items() if game != "mw3" and (ROOT / name).is_file()}
         self.assertTrue(present, "no README at all")
         mirror = len(present) == 1
         for game, name in present.items():
