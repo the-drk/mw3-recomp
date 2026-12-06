@@ -113,6 +113,15 @@ steps also go to the kit's persistent trace, stderr is unbuffered, and the hard
 watchdog checks Orbis elapsed time instead of trusting one POSIX `sleep` call.
 These changes still require a replacement package test on hardware.
 
+Hardware test 00.02 passed XMA initialization and reached guest entry. Its
+primary fault was MW3 dereferencing the unresolved `XboxHardwareInfo` import
+marker `0x00010156` in `sub_82463588`; enable the existing kernel-variable
+installer for MW3 as well as the other supported titles. A concurrent vblank
+fault accessed guest `0x7FC80714`: commit the complete GPU register aperture
+even in headless mode, with fake-kernel coverage for write-pointer polling,
+display status and the register-file boundary. These follow-up fixes are not
+yet hardware validated.
+
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 
 ```sh

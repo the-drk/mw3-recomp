@@ -69,6 +69,12 @@ int main()
     *xma = 0x5000;
     CHECK(*xma == 0x5000);
     *reinterpret_cast<uint32_t*>(base + 0x7FEA1818u) = 0xFFFF;
+    // Headless still polls the GPU write pointer and writes display status.
+    CHECK(*reinterpret_cast<uint32_t*>(base + 0x7FC80714u) == 0);
+    *reinterpret_cast<uint32_t*>(base + 0x7FC86544u) = 1;
+    CHECK(*reinterpret_cast<uint32_t*>(base + 0x7FC86544u) == 1);
+    base[0x7FC9400Bu] = 42; // last byte of the register file (0x5003 words)
+    CHECK(base[0x7FC9400Bu] == 42);
     base[guest::kHeapBase] = 1; base[guest::kHeapEnd - 1] = 1;
     const off_t used = g_next;
     CHECK(guest::Commit(guest::kHeapBase, 4096) && g_next == used);   // no double mapping

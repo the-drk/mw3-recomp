@@ -3,6 +3,7 @@
 // and backed with direct memory: the physical bank is one allocation mapped at
 // both windows, everything else is mapped in 64 KiB chunks.
 #include "guest_memory.h"
+#include "gpu/registers.h"
 #ifdef MW3_PS4_MEMORY_TEST_LOG
 // Asset-free probes need allocation errors in their results file, even when
 // the rest of the runtime's logging is disabled.
@@ -123,6 +124,8 @@ uint8_t* guest::Initialise()
     // The first chunk too: Linux gives a null guest read zeroes, and titles rely on it.
     const uint32_t imageAndTable = uint32_t(PPC_IMAGE_SIZE + PPC_CODE_SIZE * 2);
     if (!Commit(0, uint32_t(kChunk)) ||
+        // The command processor and vblank worker run even without rendering.
+        !Commit(0x7FC80000u, gpu::kRegisterCount * 4) ||
         // XMA register reads/writes are ordinary guest memory accesses. Unlike
         // desktop demand paging, reserved Orbis pages need explicit backing.
         !Commit(0x7FEA0000u, uint32_t(kChunk)) ||
