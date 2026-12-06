@@ -215,10 +215,19 @@ jobs:
           # build rules with runner-specific paths. Never include game inputs.
           (
             cd "$HOME/ps4kit-build"
-            find build/mesa -type f -name '*.a' -print > "$RUNNER_TEMP/ps4-mesa-files"
-            test -s "$RUNNER_TEMP/ps4-mesa-files"
-            printf '%s\n' src/mesa/include >> "$RUNNER_TEMP/ps4-mesa-files"
-            tar -czf "$GITHUB_WORKSPACE/out-toolchain/ps4-mesa-link.tar.gz" -T "$RUNNER_TEMP/ps4-mesa-files"
+            export_root="$RUNNER_TEMP/ps4-mesa-export"
+            mkdir -p "$export_root/src/mesa"
+            cp -a src/mesa/include "$export_root/src/mesa/"
+            # Meson emits thin archives referencing build-tree objects. MRI
+            # ADDLIB copies their members into portable, regular archives.
+            while IFS= read -r archive; do
+              mkdir -p "$export_root/$(dirname "$archive")"
+              printf 'CREATE %s\nADDLIB %s\nSAVE\nEND\n' \
+                "$export_root/$archive" "$PWD/$archive" | llvm-ar-21 -M
+              test "$(head -c 7 "$export_root/$archive")" = '!<arch>'
+            done < <(find build/mesa -type f -name '*.a' -print)
+            test -f "$export_root/build/mesa/src/amd/vulkan/libvulkan_radeon.a"
+            tar -czf "$GITHUB_WORKSPACE/out-toolchain/ps4-mesa-link.tar.gz" -C "$export_root" build src
           )
           printf '%s\n' 'kit=e06a0151b4cf139b4184152061d57d43a1476cd9' 'clang=21' 'llvm-runtime=21.1.6' > out-toolchain/versions.txt
           sha256sum out-toolchain/ps4-sysroot.tar.gz > out-toolchain/SHA256SUMS
