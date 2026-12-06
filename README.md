@@ -7,6 +7,8 @@
   &nbsp; · &nbsp;
   <a href="https://github.com/the-drk/mw3-recomp/issues">Report a problem</a>
   &nbsp; · &nbsp;
+  <a href="https://discord.gg/fcdD5g6vV">Join Discord</a>
+  &nbsp; · &nbsp;
   <a href="docs/PS4-DEVELOPMENT.md">Developer docs</a>
 </p>
 
@@ -47,6 +49,11 @@ make repeat visits smoother; first-time effects can still stutter.
 [Open an issue](https://github.com/the-drk/mw3-recomp/issues) with your PS4 model,
 firmware, mission and what happened. If possible, attach `mw3-boot.log` and
 `boot-trace.log` from `/data/mw3-ps4/`. **Do not upload game files.**
+
+## Community
+
+[Join our Discord](https://discord.gg/fcdD5g6vV) to discuss issues, ongoing
+development, and ideas for future work.
 
 ## Credits
 
