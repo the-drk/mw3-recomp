@@ -130,6 +130,15 @@ stderr, records shutdown/unresolved-call/return paths in the kit trace, and
 adds five-second watchdog heartbeats. No new guest-behavior fix is inferred
 from the absence of a fatal-signal report.
 
+Hardware test 00.04 produced runtime logs: guest workers, database, backend,
+cinematic, stream and server threads started. At 21.335 seconds the requested
+20-second deadline fired; GPU shutdown finished and the trace reached the
+code-zero exit at 21.365 seconds. The reported application error followed
+without a fatal-signal record. The deadline used raw `_exit`, bypassing the
+kit's documented `ps4_kit_exit` shell-managed close path. Route boot exits
+through that existing kit API; a clean console close still needs verification.
+This bounded startup result does not establish menu boot or gameplay.
+
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 
 ```sh

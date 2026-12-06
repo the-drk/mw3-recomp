@@ -6,6 +6,7 @@
 #include "ps4/signal_context.h"
 #include "ps4/write_watch_fault.h"
 #include "ps4_kit_diag.h"
+#include "ps4/exit_ps4.h"
 #include <atomic>
 #include <unistd.h>
 
@@ -30,11 +31,11 @@ void crash::Install()
     action.handler = Fault;
     action.flags = ps4signal::kSiginfo | ps4signal::kOnStack;
     if (mw3_ps4_sigaction(ps4signal::kSegv, &action, &previous[0]) != 0)
-    { LOGE("PS4: could not install SIGSEGV dispatch"); _exit(1); }
+    { LOGE("PS4: could not install SIGSEGV dispatch"); ps4_kit_exit(1); }
     if (mw3_ps4_sigaction(ps4signal::kBus, &action, &previous[1]) != 0)
     {
         mw3_ps4_sigaction(ps4signal::kSegv, &previous[0], nullptr);
-        LOGE("PS4: could not install SIGBUS dispatch"); _exit(1);
+        LOGE("PS4: could not install SIGBUS dispatch"); ps4_kit_exit(1);
     }
     installed = true;
 }
@@ -70,5 +71,5 @@ extern "C" [[noreturn]] void MW2ReportBadIndirectCall(unsigned int guestAddress)
     // Not a signal handler: normal logging is safe here. Do not continue into
     // a missing target, or report a successful bounded run after this failure.
     std::fflush(nullptr);
-    _exit(4);
+    ps4_kit_exit(4);
 }

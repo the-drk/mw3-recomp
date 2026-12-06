@@ -38,6 +38,7 @@
 #include <unistd.h>
 #ifdef MW3_PS4_BOOT
 #include "ps4_kit_diag.h"
+#include "ps4/exit_ps4.h"
 #endif
 
 #include <atomic>
@@ -49,6 +50,18 @@
 #include <filesystem>
 #include <thread>
 #include <vector>
+
+namespace
+{
+    [[noreturn]] void EndProcess(int status)
+    {
+#ifdef MW3_PS4_BOOT
+        ps4_kit_exit(status);
+#else
+        _exit(status);
+#endif
+    }
+}
 
 // A run that ends on a deadline and a run that ends on a fault are asking the
 // same question, so they print the same reports.
@@ -96,7 +109,7 @@ void crash::RequestExit(const char* why)
              "graphics driver?); ending the process without it");
         install::StartNextTitle();
         std::fflush(nullptr);
-        _exit(3);
+        EndProcess(3);
     }).detach();
 #endif
     std::thread([why] {
@@ -121,7 +134,7 @@ void crash::RequestExit(const char* why)
 #ifdef MW3_PS4_BOOT
         ps4_boot_trace("MW3 shutdown complete: exiting with code 0");
 #endif
-        _exit(0);
+        EndProcess(0);
     }).detach();
 }
 
@@ -302,7 +315,7 @@ int mw2::Run(int argc, char** argv)
     if (int exitCode = 0; !online::EnterServiceNamespace(exitCode))
     {
         std::fflush(nullptr);
-        _exit(exitCode);
+        EndProcess(exitCode);
     }
 
     // The relay server's name lookup and handshake take as long as the network
@@ -388,7 +401,7 @@ int mw2::Run(int argc, char** argv)
                                   install::CompileShaders(device, why))
     {
         std::fflush(nullptr);
-        _exit(0);
+        EndProcess(0);
     }
     vk::ShowWindow();
     // A recorded command stream is played by the ring consumer, which ends

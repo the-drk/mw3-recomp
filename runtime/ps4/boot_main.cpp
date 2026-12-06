@@ -2,6 +2,7 @@
 #include "run.h"
 #include "platform.h"
 #include "ps4_kit_diag.h"
+#include "ps4/exit_ps4.h"
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
@@ -36,7 +37,7 @@ namespace
         }
         // Avoid waiting on guest/runtime logging locks when it is hung.
         ps4_boot_trace("MW3 headless boot: 60-second hard deadline reached");
-        _exit(2);
+        ps4_kit_exit(2);
     }
 }
 int main()
