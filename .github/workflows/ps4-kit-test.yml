@@ -145,7 +145,10 @@ jobs:
           key: ${{ steps.deps-cache.outputs.cache-primary-key }}
 
       - name: Prepare test build directories
-        run: mkdir -p "$HOME/ps4kit-build"/{build,logs,out,oelf,host-tools/bin}
+        run: |
+          mkdir -p "$HOME/ps4kit-build"/{build,logs,out,oelf,host-tools/bin}
+          clang++-21 -std=c++20 port/tests/ps4/input_mapping_test.cpp -o "$RUNNER_TEMP/input-mapping-test"
+          "$RUNNER_TEMP/input-mapping-test"
 
       - name: Restore test compiler cache
         uses: actions/cache@v4

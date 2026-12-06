@@ -6,6 +6,7 @@ set(root ${CMAKE_CURRENT_LIST_DIR}/../../..)
 # code. This asset-free check cannot establish guest ABI/link compatibility.
 add_library(ps4_boot_compile OBJECT
     ${root}/runtime/ps4/boot_main.cpp
+    ${root}/runtime/ps4/input_ps4.cpp
     ${root}/runtime/ps4/log_ps4.cpp
     ${root}/runtime/ps4/crash_ps4.cpp
     ${root}/runtime/ps4/steam_unavailable.cpp

@@ -1,6 +1,6 @@
 // XamInput* -- gamepad state. Backed by SDL3 when available; otherwise reports
 // "no controller connected" unless an explicit diagnostic input script is set.
-// On Android the touch controls and any physical pad (android/) answer first.
+// Native Android and PS4 controller backends answer before the SDL/script fallback.
 #if __has_include(<ppc_recomp_shared.h>)
 #include <ppc_recomp_shared.h>
 #else
@@ -24,6 +24,9 @@
 #include "../title.h"
 #include "../title_pulse.h"
 #include "../env.h"
+#ifdef MW3_PS4_BOOT
+#include "../ps4/input_ps4.h"
+#endif
 
 #ifdef MW2_ANDROID
 #include "../android/android.h"
@@ -791,16 +794,22 @@ PPC_FUNC(__imp__XamInputGetState)
     auto* out = GuestPtr<XInputState>(sAddr);
     if (!out) { ctx.r3.u64 = X_ERROR_DEVICE_NOT_CONNECTED; return; }
 
-#ifdef MW2_ANDROID
-    // The touch controls and any physical pad, merged by the Android layer.
+#if defined(MW2_ANDROID) || defined(MW3_PS4_BOOT)
+    // Native platform input, merged with the diagnostic script below.
     // User 0 always answers: the on-screen pad stands in for a controller,
     // and a title told there is none on user 0 stops on its "please
     // reconnect the controller" screen and waits there.
     {
         // A controller the Android layer does not have falls through to the
         // diagnostic input script below, as on a desktop build without SDL.
+#ifdef MW3_PS4_BOOT
+        ps4input::Pad pad;
+        const bool present = ps4input::Poll(user, pad);
+#else
         android::input::Pad pad;
-        if (android::input::Poll(user, pad))
+        const bool present = android::input::Poll(user, pad);
+#endif
+        if (present)
         {
             // The diagnostic input script presses on top of the pad, as on the
             // desktop: a measurement run is the same path twice with no hand
@@ -1083,6 +1092,9 @@ PPC_FUNC(__imp__XamInputGetCapabilities)
     if (!caps) { ctx.r3.u64 = X_ERROR_DEVICE_NOT_CONNECTED; return; }
     if (user < 4) ScriptedButtons(user); // Capabilities may be queried before state.
     bool connected = user < 4 && g_scripted[user];
+#ifdef MW3_PS4_BOOT
+    connected = connected || ps4input::Connected(user);
+#endif
 #ifdef MW2_ANDROID
     connected = connected || android::input::Connected(user);
 #endif
@@ -1101,6 +1113,10 @@ PPC_FUNC(__imp__XamInputGetCapabilities)
         caps->gamepad.thumbLX = caps->gamepad.thumbLY = uint16_t(0xFFFF);
         caps->gamepad.thumbRX = caps->gamepad.thumbRY = uint16_t(0xFFFF);
         caps->vibration.left = caps->vibration.right = uint16_t(0xFFFF);
+#ifdef MW3_PS4_BOOT
+        // Input only for now: do not advertise unsupported rumble.
+        caps->vibration.left = caps->vibration.right = uint16_t(0);
+#endif
         ctx.r3.u64 = X_ERROR_SUCCESS;
         return;
     }

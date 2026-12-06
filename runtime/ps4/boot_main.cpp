@@ -81,7 +81,7 @@ int main()
                   kGuestSeconds, kWatchdogSeconds);
     ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
-    ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, no audio/controller output");
+    ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, native player-1 pad, no audio output");
 #else
     ps4_boot_trace("MW3 headless boot: experimental, no graphics/audio/controller output");
 #endif
