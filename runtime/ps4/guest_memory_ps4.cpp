@@ -123,6 +123,9 @@ uint8_t* guest::Initialise()
     // The first chunk too: Linux gives a null guest read zeroes, and titles rely on it.
     const uint32_t imageAndTable = uint32_t(PPC_IMAGE_SIZE + PPC_CODE_SIZE * 2);
     if (!Commit(0, uint32_t(kChunk)) ||
+        // XMA register reads/writes are ordinary guest memory accesses. Unlike
+        // desktop demand paging, reserved Orbis pages need explicit backing.
+        !Commit(0x7FEA0000u, uint32_t(kChunk)) ||
         !Commit(uint32_t(PPC_IMAGE_BASE), imageAndTable) ||
         !Commit(kHeapBase, kHeapEnd - kHeapBase))
         return nullptr;

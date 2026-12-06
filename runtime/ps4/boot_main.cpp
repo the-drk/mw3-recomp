@@ -6,13 +6,21 @@
 #include <cstdlib>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <cstdint>
+
+extern "C" uint64_t sceKernelGetProcessTime(void);
+extern "C" int sceKernelUsleep(unsigned int);
 
 PS4_DIAG_DATA_DIR("/data/mw3-ps4");
 namespace
 {
     void Deadline(void*)
     {
-        sleep(60);
+        const uint64_t start = sceKernelGetProcessTime();
+        // POSIX sleep may return early (including during crash handling).
+        // Check elapsed time rather than claiming any wakeup is the deadline.
+        while (sceKernelGetProcessTime() - start < 60000000ull)
+            sceKernelUsleep(100000);
         // Avoid waiting on guest/runtime logging locks when it is hung.
         ps4_boot_trace("MW3 headless boot: 60-second hard deadline reached");
         _exit(2);

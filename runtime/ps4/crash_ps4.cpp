@@ -5,6 +5,7 @@
 #include "platform.h"
 #include "ps4/signal_context.h"
 #include "ps4/write_watch_fault.h"
+#include "ps4_kit_diag.h"
 #include <atomic>
 #include <unistd.h>
 
@@ -43,6 +44,7 @@ void crash::UnregisterThread() { threadName = nullptr; }
 void crash::Step(const char* name, const char* what)
 {
     step.store(name, std::memory_order_relaxed);
+    ps4_boot_trace("MW3 step: %s (%s)", name, what);
     LOGI("step: %s (%s)", name, what);
 }
 const char* crash::LastStep() { return step.load(std::memory_order_relaxed); }
@@ -54,3 +56,13 @@ void crash::DumpAllThreads(const char* why)
 // desktop hang monitor are deliberately not claimed to work on Orbis yet.
 void crash::StartHangMonitor() {}
 void crash::StopHangMonitor() {}
+
+extern "C" [[noreturn]] void MW2ReportBadIndirectCall(unsigned int guestAddress)
+{
+    LOGE("indirect call to %08X has no recompiled function (step %s)",
+         guestAddress, crash::LastStep());
+    // Not a signal handler: normal logging is safe here. Do not continue into
+    // a missing target, or report a successful bounded run after this failure.
+    std::fflush(nullptr);
+    _exit(4);
+}

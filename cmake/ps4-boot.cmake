@@ -9,7 +9,7 @@ endif()
 set(MW3_PS4_PPC_DIR "" CACHE PATH "Private generated campaign ppc_mw3 directory")
 set(MW3_PS4_XEX "" CACHE FILEPATH "Private campaign XEX used to generate the PPC tree")
 set(MW3_PS4_SIMDE "" CACHE PATH "SIMDe checkout or include root")
-foreach(input ppc_config.h ppc_context.h ppc_recomp_shared.h ppc_func_mapping.cpp stubs_generated.cpp)
+foreach(input ppc_config.h ppc_context.h ppc_recomp_shared.h ppc_func_mapping.cpp kernel_imports.txt)
     if(NOT EXISTS "${MW3_PS4_PPC_DIR}/${input}")
         message(FATAL_ERROR "Missing ${MW3_PS4_PPC_DIR}/${input}; provide your locally generated MW3 campaign tree")
     endif()
@@ -56,8 +56,17 @@ endforeach()
 # No desktop Steam client or Linux process namespaces exist on Orbis.
 list(REMOVE_ITEM sources "${CMAKE_SOURCE_DIR}/runtime/online/steam.cpp")
 list(APPEND sources "${CMAKE_SOURCE_DIR}/runtime/ps4/steam_unavailable.cpp")
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
+set(boot_stubs "${CMAKE_BINARY_DIR}/generated/stubs_generated.cpp")
+file(GLOB kernel_handlers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/runtime/kernel/*.cpp")
+add_custom_command(OUTPUT "${boot_stubs}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/gen_kernel_stubs.py"
+        --imports "${MW3_PS4_PPC_DIR}/kernel_imports.txt" --output "${boot_stubs}"
+    DEPENDS "${MW3_PS4_PPC_DIR}/kernel_imports.txt" ${kernel_handlers}
+        "${CMAKE_SOURCE_DIR}/tools/gen_kernel_stubs.py" "${CMAKE_SOURCE_DIR}/tools/title.py"
+    VERBATIM)
 add_executable(mw3_ps4_boot ${sources} "${CMAKE_SOURCE_DIR}/launcher/disc.cpp"
-    "${MW3_PS4_PPC_DIR}/stubs_generated.cpp" "${CMAKE_SOURCE_DIR}/runtime/ps4/boot_main.cpp")
+    "${boot_stubs}" "${CMAKE_SOURCE_DIR}/runtime/ps4/boot_main.cpp")
 file(SHA256 "${MW3_PS4_XEX}" xex_hash)
 target_compile_definitions(mw3_ps4_boot PRIVATE MW3_PS4_BOOT=1
     MW2_XEX_SHA256_SP="${xex_hash}" MW2_XEX_SHA256_MP="unused-ps4-campaign-only"

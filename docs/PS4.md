@@ -101,8 +101,17 @@ dependency setup. It links actual locally generated campaign PPC code with
 the shared runtime and Orbis memory/thread/fault backends. It deliberately
 does **not** enable Vulkan, SDL, audible audio or controller input. This first
 milestone is guest entry and useful failure logs, not menu boot or playability.
-The target is under development; successful configuration is not evidence that
-it compiles, links or runs on a console.
+The first private campaign build compiled and linked, and generated an
+`eboot.bin` whose OELF segments passed the kit's check. Console guest entry is
+still unverified; this does not establish menu boot or gameplay.
+
+The first hardware game test faulted before guest entry in XMA initialization:
+text-relative PC `0x3da8e` wrote the unbacked register window at `0x7FEA1800`.
+The PS4 backend now explicitly commits that 64 KiB window; the fake-kernel
+regression accesses the startup registers without a test-side commit. Boot
+steps also go to the kit's persistent trace, stderr is unbuffered, and the hard
+watchdog checks Orbis elapsed time instead of trusting one POSIX `sleep` call.
+These changes still require a replacement package test on hardware.
 
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 

@@ -238,7 +238,7 @@ int mw2::Run(int argc, char** argv)
         // Windows has no line buffering (and takes the request for an invalid
         // one), so there every write goes straight through.
         else
-#ifdef _WIN32
+#if defined(_WIN32) || defined(MW3_PS4_BOOT)
             std::setvbuf(stderr, nullptr, _IONBF, 0);
 #else
             std::setvbuf(stderr, nullptr, _IOLBF, 0);

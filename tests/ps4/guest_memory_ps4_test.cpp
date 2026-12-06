@@ -62,6 +62,13 @@ int main()
     base[0xA0001234u] = 42;  CHECK(base[0xC0001234u] == 42);   // the two windows alias
     base[0xDFFFFFFFu] = 7;   CHECK(base[0xBFFFFFFFu] == 7);
     CHECK(base[0] == 0);
+    // XMA startup writes these registers before entering the guest. Access
+    // without a test-side Commit: this caught the first hardware boot crash.
+    auto* xma = reinterpret_cast<uint32_t*>(base + 0x7FEA1800u);
+    CHECK(*xma == 0);
+    *xma = 0x5000;
+    CHECK(*xma == 0x5000);
+    *reinterpret_cast<uint32_t*>(base + 0x7FEA1818u) = 0xFFFF;
     base[guest::kHeapBase] = 1; base[guest::kHeapEnd - 1] = 1;
     const off_t used = g_next;
     CHECK(guest::Commit(guest::kHeapBase, 4096) && g_next == used);   // no double mapping
