@@ -60,17 +60,30 @@ namespace ps4audio
     {
         const int init = sceAudioOutInit();
         LOGI("ps4 audio: AudioOut init=%08X", unsigned(init));
-        int32_t user = -1;
-        const int users = sceUserServiceInitialize(nullptr);
-        const int result = sceUserServiceGetInitialUser(&user);
-        if (result < 0)
+        // OpenOrbis' audio-wav sample uses the system user for main output.
+        // Pad ownership still belongs to the signed-in player; audio need not.
+        const auto open = [](int32_t user)
         {
-            LOGW("ps4 audio: user lookup failed %08X (init %08X)", unsigned(result), unsigned(users));
-            return false;
+            const int port = sceAudioOutOpen(user, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 256, 48000,
+                                            ORBIS_AUDIO_OUT_PARAM_FORMAT_FLOAT_STEREO);
+            LOGI("ps4 audio: open user=%08X main, 256 samples, 48000 Hz stereo float -> %08X",
+                 unsigned(user), unsigned(port));
+            return port;
+        };
+        handle = open(ORBIS_USER_SERVICE_USER_ID_SYSTEM);
+        if (handle < 0)
+        {
+            int32_t user = ORBIS_USER_SERVICE_USER_ID_INVALID;
+            const int users = sceUserServiceInitialize(nullptr);
+            const int result = sceUserServiceGetInitialUser(&user);
+            if (result < 0)
+            {
+                LOGW("ps4 audio: user lookup failed %08X (init %08X)", unsigned(result), unsigned(users));
+                return false;
+            }
+            if (user != ORBIS_USER_SERVICE_USER_ID_SYSTEM) handle = open(user);
+            if (handle < 0) { LOGW("ps4 audio: open failed %08X", unsigned(handle)); return false; }
         }
-        handle = sceAudioOutOpen(user, ORBIS_AUDIO_OUT_PORT_TYPE_MAIN, 0, 256, 48000,
-                                 ORBIS_AUDIO_OUT_PARAM_FORMAT_FLOAT_STEREO);
-        if (handle < 0) { LOGW("ps4 audio: open failed %08X", unsigned(handle)); return false; }
         int volumes[2] = {32768, 32768};
         const int volume = sceAudioOutSetVolume(handle, 3, volumes);
         LOGI("ps4 audio: main output handle=%08X, 48000 Hz stereo float, 256 samples, volume=%08X", unsigned(handle), unsigned(volume));
