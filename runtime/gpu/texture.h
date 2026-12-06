@@ -211,6 +211,9 @@ namespace gpu
     // and a null `base` leaves level 0 zero.
     TextureData ReadTexture(const TextureFetch& fetch, const uint8_t* base,
                             const uint8_t* mips = nullptr);
+    // Same result, retaining the destination byte allocation between refreshes.
+    void ReadTextureInto(TextureData& out, const TextureFetch& fetch, const uint8_t* base,
+                         const uint8_t* mips = nullptr);
 
     // Part of a texture, for one the title rewrites a little of every frame
     // (MW2's model lighting volume: 2 MB, a few pages a frame): a box of the

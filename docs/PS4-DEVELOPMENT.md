@@ -48,9 +48,33 @@ sampling intervals, not instantaneous frame-time extremes or gameplay-only FPS.
 Each presenter slot owns a coherent transfer buffer reused after its fence;
 the panel uses no additional queue waits or font/shader pipelines.
 
-Hardware performance, counter visibility and stable 60 FPS remain unverified.
+At build time, hardware performance and counter visibility were unverified;
+see the subsequent tester report below. Stable 60 FPS remains unverified.
 Compare a warm replay of the same section, retaining the cache, and collect
 fresh logs before another launch. Published 00.15 remains the fallback.
+
+Tester follow-up: 00.16's counter is visible and gameplay reportedly feels
+smoother. A roughly 20-minute log confirms 1,529/1,529 recorded pipelines
+prewarmed in 2.28 s and zero VideoOut timeouts. Last logged render-session
+average was 50.6 FPS (includes startup/menus); stable 60 FPS is not established.
+The 646 ms presentation gap near 600 s had no accompanying pipeline-time
+increase, so compilation does not explain all remaining hitches.
+
+### Texture refresh experiment (00.17)
+
+Retains 00.16's prewarming and counter. Full texture reads now determine their
+output size once, avoid zeroing bytes that are completely overwritten, and
+offer a reusable destination. The synchronous consumer refresh path retains
+its byte buffer between reads; parallel jobs do not share that storage.
+Missing base levels and alignment padding are still explicitly zeroed, and
+failed reads clear previous metadata/content. No refreshes or draws are skipped.
+
+Host ASan/UBSan volume tests passed 224 checks, including byte equivalence,
+allocation reuse, missing-base clearing and failed-read reset. A synthetic
+256x256x8 tiled RGBA host benchmark (500 reads per trial, four trials) took
+2.05–2.16 s with fresh output versus 1.53–1.74 s with reuse. These are host
+microbenchmark results, not PS4 FPS or guaranteed gameplay gains. 00.17 remains
+an unverified hardware experiment; preserve 00.16 for comparison.
 
 ## Release provenance
 

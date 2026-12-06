@@ -1957,7 +1957,7 @@ namespace
             if (job.signature == job.held) return;
         }
         if (!job.boxes.empty()) { ReadBoxes(job); return; }
-        job.data = gpu::ReadTexture(job.fetch, job.base, job.mips);
+        gpu::ReadTextureInto(job.data, job.fetch, job.base, job.mips);
         if (!job.data.ok) return;
         if (job.measure || job.refill)
             job.empty = EmptyPercent(job.data.bytes.data(), job.data.bytes.size());
@@ -2253,6 +2253,10 @@ namespace
         }
         image->restageDue = false;
         Reread job(id, *image);
+        // This path is synchronous on the consumer. Retain only its full-read
+        // storage, never share it with the parallel end-of-segment jobs.
+        static gpu::TextureData refreshScratch;
+        job.data.bytes.swap(refreshScratch.bytes);
         // Only the pages written since it was staged, when those are known
         // (BoxesToRead), as the end of a segment reads it: since every
         // rewritten texture is read here, at its bind, this is the read the
@@ -2260,10 +2264,13 @@ namespace
         job.boxes = BoxesToRead(*image);
         job.measure = true;
         PrepareAll(&job, 1);
-        if (!Restage(job)) return;
+        const bool restaged = Restage(job);
+        if (restaged)
+            NoteEmptiness(*image, job.data, job.empty);
+        job.data.bytes.swap(refreshScratch.bytes);
+        if (!restaged) return;
         image->signature = now;
         g.refreshed++;
-        NoteEmptiness(*image, job.data, job.empty);
     }
 }
 

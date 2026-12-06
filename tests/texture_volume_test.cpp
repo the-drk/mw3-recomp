@@ -202,6 +202,20 @@ namespace
             }
 
             const gpu::TextureData out = gpu::ReadTexture(fetch, base.data(), mips.data());
+            gpu::TextureData reused = out;
+            uint8_t* allocation = reused.bytes.data();
+            std::fill(reused.bytes.begin(), reused.bytes.end(), 0xEE);
+            gpu::ReadTextureInto(reused, fetch, base.data(), mips.data());
+            Check(reused.bytes == out.bytes && reused.ok == out.ok,
+                  what + ": reused read matches fresh bytes including padding");
+            Check(reused.bytes.data() == allocation, what + ": same-size read retains allocation");
+            gpu::ReadTextureInto(reused, fetch, nullptr, mips.data());
+            const auto missingBase = gpu::ReadTexture(fetch, nullptr, mips.data());
+            Check(reused.bytes == missingBase.bytes && reused.minLevel == missingBase.minLevel,
+                  what + ": missing base is zero after reuse");
+            gpu::ReadTextureInto(reused, fetch, nullptr, nullptr);
+            Check(!reused.ok && reused.bytes.empty() && reused.levels.empty(),
+                  what + ": failed reuse clears prior contents and metadata");
             Check(out.ok, what + ": reads as a volume");
             if (!out.ok)
             {

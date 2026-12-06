@@ -26,6 +26,8 @@ jobs:
           ctest --test-dir build-host -R '^ps4-(guest-memory|signal-context)-test$' --output-on-failure
           clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/frame_rate_test.cpp -o build-host/frame-rate-test
           build-host/frame-rate-test
+          clang++ -O2 -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer -Iruntime tests/texture_volume_test.cpp runtime/gpu/texture.cpp -o build-host/texture-volume-test
+          build-host/texture-volume-test
 
   build:
     runs-on: ubuntu-24.04
