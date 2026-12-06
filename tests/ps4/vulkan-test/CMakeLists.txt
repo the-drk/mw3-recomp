@@ -17,7 +17,7 @@ add_library(renderer_compile_check OBJECT ${renderer_sources})
 target_compile_features(renderer_compile_check PRIVATE cxx_std_20)
 target_compile_definitions(renderer_compile_check PRIVATE MW3_TITLE=1 MW3_PS4_BOOT=1 MW2_DIAGNOSTICS=0 MW2_HAVE_VULKAN=1 MW2_VULKAN_DYNAMIC=1)
 target_compile_options(renderer_compile_check PRIVATE -include "${CMAKE_CURRENT_LIST_DIR}/../../../runtime/gpu/vulkan/loader.h")
-target_include_directories(renderer_compile_check PRIVATE ${PS4_KIT}/gpu ${PS4_MESA_SRC}/include ${PS4_KIT}/runtime)
+target_include_directories(renderer_compile_check PRIVATE ../../../runtime ${PS4_KIT}/gpu ${PS4_MESA_SRC}/include ${PS4_KIT}/runtime)
 foreach (fn getaddrinfo open close stat lstat mkdir rmdir unlink rename access getcwd chdir fchdir
         fstatat openat unlinkat fchmodat utimensat realpath readlink statvfs fstatvfs)
     target_link_options(vulkan_test PRIVATE "LINKER:--undefined=${fn}")
