@@ -166,6 +166,21 @@ It contains no game assets, installs separately as `MWVK00001`, and writes
 The proven headless game build remains unchanged; the game's presenter is
 not yet connected to PS4 WSI.
 
+Hardware Vulkan Test 00.02 passed: exact 64 KiB GPU copy/readback, visible
+red/green/blue phases, 360 submitted VideoOut flips (358 shown at the last
+snapshot), and shell close at 6.911 seconds. Liverpool RADV reports Vulkan
+1.3.335 and the queried descriptor-indexing/renderer extensions. This does
+not validate the game's descriptor layout or shaders. VideoOut still held
+scanout buffers at device destruction, so the bounded game rendering boot
+retains its swapchain/device until the shell closes the application.
+
+`MW3_PS4_RENDER=ON` opts the private boot target into the existing Vulkan
+renderer with the kit loader and headless-surface/VideoOut presenter. Default
+OFF preserves the proven headless build. CI cross-compiles all Vulkan renderer
+translation units without game inputs; hardware game rendering remains
+unverified. The 20-second guest deadline and independent 60-second watchdog
+remain enabled, with audio/controller output still unavailable.
+
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 
 ```sh

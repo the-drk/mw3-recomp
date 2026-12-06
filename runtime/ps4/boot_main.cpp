@@ -64,7 +64,11 @@ int main()
     setenv("MW2_LOG_FILE", "/data/mw3-ps4/mw3-boot.log", 1);
     setenv("MW2_NETWORK", "none", 1);
     setenv("MW2_RUN_SECONDS", "20", 1);
+#ifdef MW3_PS4_RENDER
+    ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, no audio/controller output");
+#else
     ps4_boot_trace("MW3 headless boot: experimental, no graphics/audio/controller output");
+#endif
     if (!platform::StartThread(Deadline, nullptr, 2 * 1024 * 1024, "mw3-boot-timer")) return 1;
     char app[] = "mw3_ps4_boot";
     char xex[] = "/data/mw3-ps4/game/default.xex";

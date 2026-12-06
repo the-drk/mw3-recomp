@@ -20,7 +20,7 @@
 #include "present_clock.h"
 #include "surface_transform.h"
 
-#if !defined(MW2_HAVE_VULKAN) || (!defined(MW2_USE_SDL) && !defined(MW2_ANDROID))
+#if !defined(MW2_HAVE_VULKAN) || (!defined(MW2_USE_SDL) && !defined(MW2_ANDROID) && !defined(MW3_PS4_BOOT))
 // Without a loader or a window system there is nothing to present to; the rest
 // of the runtime carries on headless.
 bool     vk::Start()           { return false; }
@@ -75,6 +75,9 @@ const char* vk::PresenterStage(uint64_t& milliseconds, uint64_t& newestQueued)
 #endif
 #include <vulkan/vulkan.h>
 #include "loader.h"
+#ifdef MW3_PS4_BOOT
+#include "ps4_vk_wsi.h"
+#endif
 #include "util.h"
 
 namespace
@@ -389,7 +392,10 @@ namespace
     bool CreateInstance()
     {
         std::vector<const char*> extensions;
-#ifdef MW2_ANDROID
+#ifdef MW3_PS4_BOOT
+        extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
+        extensions.push_back(VK_EXT_HEADLESS_SURFACE_EXTENSION_NAME);
+#elif defined(MW2_ANDROID)
         // Android has one window system and it is always there.
         extensions.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
         extensions.push_back("VK_KHR_android_surface");
@@ -642,6 +648,9 @@ namespace
                 width = ANativeWindow_getWidth(g.nativeWindow);
                 height = ANativeWindow_getHeight(g.nativeWindow);
             }
+#elif defined(MW3_PS4_BOOT)
+            width = ps4kit::kScreenWidth;
+            height = ps4kit::kScreenHeight;
 #else
             SDL_GetWindowSizeInPixels(g.window, &width, &height);
 #endif
@@ -704,7 +713,7 @@ namespace
 
         VkSwapchainCreateInfoKHR info{ VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR };
         info.surface = g.surface;
-#ifdef MW2_ANDROID
+#if defined(MW2_ANDROID) || defined(MW3_PS4_BOOT)
         info.minImageCount = std::max(caps.minImageCount, 3u);
 #else
         info.minImageCount = std::max(caps.minImageCount, 2u);
@@ -855,6 +864,10 @@ namespace
         // Display.getRefreshRate, as the app reported it, at the surface's
         // making and whenever the display's mode changes after it.
         hz = android::RefreshHz();
+        g.exactRate = false;
+#elif defined(MW3_PS4_BOOT)
+        // Keep guest vblank on its proven timer until PS4 display-clock
+        // integration is validated separately.
         g.exactRate = false;
 #else
         if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(g.window)))
@@ -1767,7 +1780,25 @@ namespace
 
     bool Bring()
     {
-#ifdef MW2_ANDROID
+#ifdef MW3_PS4_BOOT
+        std::string error;
+        crash::Step("vulkan-library", "opening the kit RADV/VideoOut driver");
+        if (!vk::loader::Open(error)) { LOGE("vulkan: %s", error.c_str()); return false; }
+        if (!ps4kit::video_out_open()) return false;
+        crash::Step("vulkan-instance", "vkCreateInstance");
+        if (!CreateInstance()) return false;
+        auto createSurface = reinterpret_cast<PFN_vkCreateHeadlessSurfaceEXT>(
+            vkGetInstanceProcAddr(g.instance, "vkCreateHeadlessSurfaceEXT"));
+        VkHeadlessSurfaceCreateInfoEXT info{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT};
+        if (!createSurface || !Check(createSurface(g.instance, &info, nullptr, &g.surface),
+                                      "PS4 VideoOut surface")) return false;
+        crash::Step("vulkan-device", "choosing the GPU and renderer device features");
+        if (!PickDevice() || !CreateDevice()) return false;
+        crash::Step("swapchain", "VideoOut swapchain and frame resources");
+        if (!CreateSwapchain() || !CreateFrames()) return false;
+        crash::Step("pipeline-layout", "renderer descriptor sets and pipeline layout");
+        return vk::pipeline::Initialise(g.device, g.physical, g.queue, g.queueFamily, g.instance);
+#elif defined(MW2_ANDROID)
         std::string error;
         crash::Step("vulkan-library", "opening the Vulkan driver");
         if (!vk::loader::Opened() && !vk::loader::Open(error))
@@ -1923,6 +1954,8 @@ namespace
                 g.wake.wait_for(lock, std::chrono::milliseconds(32));
                 continue;
             }
+#elif defined(MW3_PS4_BOOT)
+            g.shown = true;
 #else
             // In front, with the keyboard's focus: a window shown a moment
             // after its program started may otherwise open behind another.
@@ -2209,7 +2242,14 @@ void vk::StopPresenting()
 void vk::Stop()
 {
     StopPresenting();
+#ifdef MW3_PS4_BOOT
+    // This bounded boot ends through the shell immediately afterwards.
+    // GPU idle does not release VideoOut's current scanout allocation: keep
+    // the swapchain/device alive until the shell closes the application.
+    LOGI("vulkan: retaining VideoOut swapchain/device for shell-managed close");
+#else
     Teardown();
+#endif
 }
 
 bool vk::Running() { return g.running.load(); }
