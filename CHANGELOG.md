@@ -1,6 +1,24 @@
 # Changelog
 
-All notable changes to the Modern Warfare 2 Android native recompilation project will be documented in this file.
+Changes to COD MW3 for PS4. The inherited upstream history is preserved below.
+
+## PS4 Alpha 1 — 2026-12-06
+
+- Initial untimed campaign alpha with working graphics, audio and controller input.
+- Enabled persistent shader/pipeline caches and added performance timing logs.
+- Package **00.15** adds the new icon and **COD MW3** app name; gameplay code
+  is unchanged from 00.14.
+- Previous build 00.13 passed a 30-minute opening-mission session with reported
+  respawns and checkpoints. Alpha cache behavior, relaunch/resume and mission
+  transitions remain unverified. Occasional frame drops remain.
+
+See [player setup](docs/PS4-SETUP.md) or [developer notes](docs/PS4-DEVELOPMENT.md).
+
+---
+
+## Inherited upstream history (not PS4 release notes)
+
+The entries below describe upstream Android/desktop work, not PS4 hardware validation.
 
 ## [Unreleased]
 

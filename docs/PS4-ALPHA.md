@@ -1,4 +1,7 @@
-# PS4 campaign alpha 1 (package 00.14)
+# PS4 campaign alpha 1 (current package 00.15)
+
+Package 00.15 repackages the 00.14 runtime with the new icon and **COD MW3**
+app title. No gameplay code changed. See [release provenance](PS4-DEVELOPMENT.md#release-provenance).
 
 An untimed campaign testing build, not a full-campaign compatibility claim.
 The executable contains game-derived statically recompiled code; original
