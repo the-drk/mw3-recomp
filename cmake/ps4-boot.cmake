@@ -56,6 +56,7 @@ endforeach()
 # No desktop Steam client or Linux process namespaces exist on Orbis.
 list(REMOVE_ITEM sources "${CMAKE_SOURCE_DIR}/runtime/online/steam.cpp")
 list(APPEND sources "${CMAKE_SOURCE_DIR}/runtime/ps4/steam_unavailable.cpp")
+list(APPEND sources "${CMAKE_SOURCE_DIR}/runtime/ps4/log_ps4.cpp")
 file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/generated")
 set(boot_stubs "${CMAKE_BINARY_DIR}/generated/stubs_generated.cpp")
 file(GLOB kernel_handlers CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/runtime/kernel/*.cpp")

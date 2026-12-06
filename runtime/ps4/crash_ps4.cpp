@@ -61,6 +61,10 @@ void crash::StopHangMonitor() {}
 
 extern "C" [[noreturn]] void MW2ReportBadIndirectCall(unsigned int guestAddress)
 {
+    char trace[128];
+    std::snprintf(trace, sizeof trace, "MW3 unresolved guest call: %08X (step %s)",
+                  guestAddress, crash::LastStep());
+    ps4_boot_trace(trace);
     LOGE("indirect call to %08X has no recompiled function (step %s)",
          guestAddress, crash::LastStep());
     // Not a signal handler: normal logging is safe here. Do not continue into

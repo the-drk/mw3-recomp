@@ -36,6 +36,9 @@
 #endif
 
 #include <unistd.h>
+#ifdef MW3_PS4_BOOT
+#include "ps4_kit_diag.h"
+#endif
 
 #include <atomic>
 #include <chrono>
@@ -71,6 +74,10 @@ void crash::OnFault() { ReportAll(); }
 // may be the window thread, which stopping the presenter has to join.
 void crash::RequestExit(const char* why)
 {
+#ifdef MW3_PS4_BOOT
+    ps4_boot_trace("MW3 shutdown requested");
+    ps4_boot_trace(why);
+#endif
     static std::atomic<bool> asked{ false };
     if (asked.exchange(true)) return;
 #ifndef MW2_ANDROID
@@ -82,6 +89,9 @@ void crash::RequestExit(const char* why)
     // The process ends all the same.
     std::thread([] {
         std::this_thread::sleep_for(std::chrono::seconds(15));
+#ifdef MW3_PS4_BOOT
+        ps4_boot_trace("MW3 shutdown fallback: exiting with code 3");
+#endif
         LOGE("exiting: the shutdown did not finish in 15 s (the window thread does not come back from the "
              "graphics driver?); ending the process without it");
         install::StartNextTitle();
@@ -98,10 +108,19 @@ void crash::RequestExit(const char* why)
         // Nothing held at the pause gate: the shutdown joins the ring
         // consumer and the blank timer.
         away::Release();
+#ifdef MW3_PS4_BOOT
+        ps4_boot_trace("MW3 shutdown: stopping GPU workers");
+#endif
         gpu::Shutdown();
+#ifdef MW3_PS4_BOOT
+        ps4_boot_trace("MW3 shutdown: GPU workers stopped");
+#endif
         ReportAll();
         install::StartNextTitle();
         std::fflush(nullptr);
+#ifdef MW3_PS4_BOOT
+        ps4_boot_trace("MW3 shutdown complete: exiting with code 0");
+#endif
         _exit(0);
     }).detach();
 }
@@ -223,7 +242,7 @@ int mw2::Run(int argc, char** argv)
     // catches nothing.
     // Its folder is made first: a run started with a new folder named lost its
     // whole log to the terminal.
-#ifndef MW2_ANDROID
+#if !defined(MW2_ANDROID) && !defined(MW3_PS4_BOOT)
     if (const char* logPath = env::Text("MW2_LOG_FILE"))
     {
         std::error_code ignored;
@@ -424,6 +443,9 @@ int mw2::Run(int argc, char** argv)
     platform::NoteMainThread();
     title_pulse::Start();
     fn(ctx, guest::Base());
+#ifdef MW3_PS4_BOOT
+    ps4_boot_trace("MW3 guest entry returned");
+#endif
     LOGI("--------------------------------------------------");
     LOGI("guest returned, r3 = %08X", ctx.r3.u32);
 

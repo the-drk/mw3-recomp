@@ -194,6 +194,11 @@ namespace mw2log
 {
     void AndroidWrite(char level, const char* format, ...) __attribute__((format(printf, 2, 3)));
 }
+#elif defined(MW3_PS4_BOOT)
+namespace mw2log
+{
+    void Write(char level, const char* format, ...) __attribute__((format(printf, 2, 3)));
+}
 #else
 namespace mw2log
 {

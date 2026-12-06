@@ -122,6 +122,14 @@ even in headless mode, with fake-kernel coverage for write-pointer polling,
 display status and the register-file boundary. These follow-up fixes are not
 yet hardware validated.
 
+Hardware test 00.03 reached guest entry without either prior fault being
+recorded, then showed an application error with no crash log. The trace alone
+does not identify the termination cause. The next diagnostic build writes
+runtime lines directly to an append-only file descriptor rather than redirected
+stderr, records shutdown/unresolved-call/return paths in the kit trace, and
+adds five-second watchdog heartbeats. No new guest-behavior fix is inferred
+from the absence of a fatal-signal report.
+
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 
 ```sh
