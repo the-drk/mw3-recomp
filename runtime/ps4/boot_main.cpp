@@ -1,4 +1,4 @@
-// A bounded, headless run of actual MW3 guest code, not an asset-free probe.
+// A bounded run of actual MW3 guest code, not an asset-free probe.
 #include "run.h"
 #include "platform.h"
 #include "ps4_kit_diag.h"
@@ -17,13 +17,21 @@ extern "C" int sceKernelUsleep(unsigned int);
 PS4_DIAG_DATA_DIR("/data/mw3-ps4");
 namespace
 {
+#ifdef MW3_PS4_RENDER
+    constexpr unsigned kGuestSeconds = 120;
+    constexpr unsigned kWatchdogSeconds = 180;
+#else
+    constexpr unsigned kGuestSeconds = 20;
+    constexpr unsigned kWatchdogSeconds = 60;
+#endif
+
     void Deadline(void*)
     {
         const uint64_t start = sceKernelGetProcessTime();
         uint64_t nextTrace = 5000000;
         // POSIX sleep may return early (including during crash handling).
         // Check elapsed time rather than claiming any wakeup is the deadline.
-        while (sceKernelGetProcessTime() - start < 60000000ull)
+        while (sceKernelGetProcessTime() - start < uint64_t(kWatchdogSeconds) * 1000000)
         {
             sceKernelUsleep(100000);
             const uint64_t elapsed = sceKernelGetProcessTime() - start;
@@ -51,7 +59,9 @@ namespace
             }
         }
         // Avoid waiting on guest/runtime logging locks when it is hung.
-        ps4_boot_trace("MW3 headless boot: 60-second hard deadline reached");
+        char trace[96];
+        std::snprintf(trace, sizeof trace, "MW3 boot: %u-second hard deadline reached", kWatchdogSeconds);
+        ps4_boot_trace(trace);
         ps4_kit_exit(2);
     }
 }
@@ -63,7 +73,13 @@ int main()
     if (log >= 0) close(log);
     setenv("MW2_LOG_FILE", "/data/mw3-ps4/mw3-boot.log", 1);
     setenv("MW2_NETWORK", "none", 1);
-    setenv("MW2_RUN_SECONDS", "20", 1);
+    char seconds[16];
+    std::snprintf(seconds, sizeof seconds, "%u", kGuestSeconds);
+    setenv("MW2_RUN_SECONDS", seconds, 1);
+    char deadlines[128];
+    std::snprintf(deadlines, sizeof deadlines, "MW3 boot limits: guest %u seconds, watchdog %u seconds",
+                  kGuestSeconds, kWatchdogSeconds);
+    ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
     ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, no audio/controller output");
 #else
