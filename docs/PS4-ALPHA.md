@@ -29,16 +29,17 @@ Existing data under `/data/mw3-ps4/` is not erased by upgrading. Saves live in
 The preceding 00.13 build completed a 30-minute hardware session in
 `sp_ny_manhattan`: two deaths/respawns and two checkpoints reported by the tester,
 working audio/input, no VideoOut timeouts, and clean scheduled shutdown.
-This does not establish whole-campaign completion, mission transitions, or
-checkpoint persistence after closing/relaunching. Alpha 1's changes require
-fresh hardware testing.
+This does not establish whole-campaign completion or mission transitions.
+The tester subsequently confirmed checkpoint save, close, relaunch and resume
+on the alpha. Longer untimed sessions and mission transitions remain unverified.
 
 Occasional significant frame drops remain. Alpha 1 fixes missing persistent
 cache configuration in the PS4 launch path: driver pipeline data and recorded
 shaders/pipelines now save to `/data/mw3-ps4/cache/` using the existing runtime
 cache saver (approximately every ten seconds). A cold first run still compiles
 new effects. Later launches can reuse and prewarm previously encountered work;
-the benefit has not yet been measured on hardware. Do not distribute these
+repeat-visit logs confirm cache load/save and the tester reports smoother replay,
+but a controlled FPS improvement has not been established. Do not distribute these
 locally generated caches. If a cache causes trouble, close the app and move
 the cache directory aside; do not delete game files or saves.
 
@@ -56,4 +57,5 @@ Copy logs before the next launch overwrites them. Note the mission, approximate
 elapsed time, what happened, console model and firmware. Redact personal data.
 For performance testing, compare the same section on a first and second launch,
 keeping the cache between runs. Test resume after closing and relaunching,
-death/retry and a mission transition. Keep 00.13 as a known-tested fallback.
+death/retry and a mission transition when time permits. Keep the published 00.15
+package as a fallback when trying experimental builds.

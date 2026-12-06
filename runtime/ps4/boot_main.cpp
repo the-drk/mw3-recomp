@@ -103,7 +103,10 @@ int main()
     mkdir("/data/mw3-ps4/cache", 0777);
     setenv("MW2_PIPELINE_CACHE", "/data/mw3-ps4/cache/pipeline.vkcache", 1);
     setenv("MW2_SHADER_CACHE", "/data/mw3-ps4/cache/shaders.bin", 1);
-    ps4_boot_trace("MW3 alpha 1: untimed campaign; close through PS4 shell; persistent shader/pipeline caches enabled");
+    // Finish the known pipeline set before guest play, rather than contend
+    // with the guest for compilation or meet unfinished warmup work at a draw.
+    setenv("MW2_SHADER_PREWARM_ALL", "1", 1);
+    ps4_boot_trace("MW3 performance test: untimed; recorded pipelines prewarmed before play; render FPS overlay");
 #else
     ps4_boot_trace("MW3 headless boot: experimental, no graphics/audio/controller output");
 #endif

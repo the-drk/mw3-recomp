@@ -77,6 +77,8 @@ const char* vk::PresenterStage(uint64_t& milliseconds, uint64_t& newestQueued)
 #include "loader.h"
 #ifdef MW3_PS4_BOOT
 #include "ps4_vk_wsi.h"
+#include "../../ps4/boot_progress.h"
+#include "../../ps4/frame_rate_ps4.h"
 #endif
 #include "util.h"
 
@@ -94,6 +96,11 @@ namespace
         VkSemaphore acquired = VK_NULL_HANDLE;
         VkSemaphore rendered = VK_NULL_HANDLE;
         VkFence inFlight = VK_NULL_HANDLE;
+#ifdef MW3_PS4_BOOT
+        VkBuffer fpsBuffer = VK_NULL_HANDLE;
+        VkDeviceMemory fpsMemory = VK_NULL_HANDLE;
+        void* fpsMapped = nullptr;
+#endif
     };
 
     struct Presenter
@@ -1304,6 +1311,90 @@ namespace
         vk::toast_draw::Record(draw);
     }
 
+#ifdef MW3_PS4_BOOT
+    // Per-frame-slot host buffer: only written after this slot's fence has
+    // completed. No extra queue waits, shader pipelines or shared uploads.
+    void DrawRenderFps(Frame& frame, VkImage image)
+    {
+        constexpr uint32_t width = 180, height = 30;
+        if (g.extent.width < width + 16 || g.extent.height < height + 16) return;
+        const bool bgra = g.swapchainFormat == VK_FORMAT_B8G8R8A8_UNORM ||
+                          g.swapchainFormat == VK_FORMAT_B8G8R8A8_SRGB;
+        if (!bgra && g.swapchainFormat != VK_FORMAT_R8G8B8A8_UNORM &&
+                     g.swapchainFormat != VK_FORMAT_R8G8B8A8_SRGB) return;
+        static ps4perf::Rate rate;
+        const uint64_t now = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (rate.Sample(now, bootprogress::renderFrames.load(std::memory_order_relaxed)))
+        {
+            static unsigned reports = 0;
+            if (++reports % 10 == 0)
+                LOGI("ps4 render FPS: %.1f, session avg %.1f, 1s range %.1f-%.1f (render submissions, not display flips)",
+                     rate.fps, rate.average, rate.minimum, rate.maximum);
+        }
+        if (!frame.fpsBuffer)
+        {
+            VkBufferCreateInfo buffer{ VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO };
+            buffer.size = width * height * 4;
+            buffer.usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+            if (vkCreateBuffer(g.device, &buffer, nullptr, &frame.fpsBuffer) != VK_SUCCESS) return;
+            VkMemoryRequirements needs{};
+            vkGetBufferMemoryRequirements(g.device, frame.fpsBuffer, &needs);
+            VkPhysicalDeviceMemoryProperties memory{};
+            vkGetPhysicalDeviceMemoryProperties(g.physical, &memory);
+            VkMemoryAllocateInfo allocate{ VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO };
+            allocate.allocationSize = needs.size;
+            allocate.memoryTypeIndex = vk::util::FindMemory(memory, needs.memoryTypeBits,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+            if (allocate.memoryTypeIndex == UINT32_MAX ||
+                vkAllocateMemory(g.device, &allocate, nullptr, &frame.fpsMemory) != VK_SUCCESS ||
+                vkBindBufferMemory(g.device, frame.fpsBuffer, frame.fpsMemory, 0) != VK_SUCCESS ||
+                vkMapMemory(g.device, frame.fpsMemory, 0, VK_WHOLE_SIZE, 0, &frame.fpsMapped) != VK_SUCCESS)
+            {
+                vkDestroyBuffer(g.device, frame.fpsBuffer, nullptr);
+                if (frame.fpsMemory) vkFreeMemory(g.device, frame.fpsMemory, nullptr);
+                frame.fpsBuffer = VK_NULL_HANDLE; frame.fpsMemory = VK_NULL_HANDLE;
+                return;
+            }
+        }
+        auto* pixels = static_cast<uint8_t*>(frame.fpsMapped);
+        for (unsigned i = 0; i < width * height; ++i)
+        { pixels[i * 4] = 14; pixels[i * 4 + 1] = 18; pixels[i * 4 + 2] = 14; pixels[i * 4 + 3] = 255; }
+        // 3x5 bitmap glyphs, enlarged 3x. Opaque tiny panel, no font dependency.
+        const auto glyph = [](char c) -> uint16_t {
+            switch (c) {
+            case '0': return 0x7B6F; case '1': return 0x2492; case '2': return 0x73E7;
+            case '3': return 0x73CF; case '4': return 0x5BC9; case '5': return 0x79CF;
+            case '6': return 0x79EF; case '7': return 0x7249; case '8': return 0x7BEF;
+            case '9': return 0x7BCF; case 'R': return 0x7BEA; case 'F': return 0x79E4;
+            case 'P': return 0x7BE4; case 'S': return 0x79CF; case '.': return 1;
+            default: return 0;
+            }
+        };
+        char text[24];
+        std::snprintf(text, sizeof text, "R %.1f FPS", rate.fps);
+        unsigned left = 8;
+        for (const char* c = text; *c && left + 9 < width; ++c, left += 12)
+            for (unsigned y = 0; y < 5; ++y) for (unsigned x = 0; x < 3; ++x)
+                if (glyph(*c) & (1u << (14 - y * 3 - x)))
+                    for (unsigned dy = 0; dy < 3; ++dy) for (unsigned dx = 0; dx < 3; ++dx)
+                    {
+                        auto* p = pixels + ((7 + y * 3 + dy) * width + left + x * 3 + dx) * 4;
+                        p[0] = bgra ? 80 : 180; p[1] = 238; p[2] = bgra ? 180 : 80;
+                    }
+        vk::util::Barrier(frame.commands, image, VK_IMAGE_ASPECT_COLOR_BIT,
+            VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,
+            VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+        VkBufferImageCopy copy{};
+        copy.imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+        copy.imageOffset = { int32_t(g.extent.width - width - 16), 16, 0 };
+        copy.imageExtent = { width, height, 1 };
+        vkCmdCopyBufferToImage(frame.commands, frame.fpsBuffer, image,
+                              VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &copy);
+    }
+#endif
+
 #ifdef MW2_ANDROID
     // Where the display paces the title (frame_rate.h): whether the presenter
     // hands the swapchain one frame for each blank the Choreographer
@@ -1542,6 +1633,9 @@ namespace
         }
         DrawOverlay(frame, image, shown, frameFrom, frameTo);
         DrawToast(frame, image, frameFrom, frameTo);
+#ifdef MW3_PS4_BOOT
+        DrawRenderFps(frame, image);
+#endif
 #ifdef MW2_ANDROID
         // What the run's first frames look like, twice a second (picture_probe.h).
         if (shown.image && !again)
@@ -1669,6 +1763,11 @@ namespace
                 if (frame.acquired) vkDestroySemaphore(g.device, frame.acquired, nullptr);
                 if (frame.rendered) vkDestroySemaphore(g.device, frame.rendered, nullptr);
                 if (frame.inFlight) vkDestroyFence(g.device, frame.inFlight, nullptr);
+#ifdef MW3_PS4_BOOT
+                if (frame.fpsMapped) vkUnmapMemory(g.device, frame.fpsMemory);
+                if (frame.fpsBuffer) vkDestroyBuffer(g.device, frame.fpsBuffer, nullptr);
+                if (frame.fpsMemory) vkFreeMemory(g.device, frame.fpsMemory, nullptr);
+#endif
             }
             if (g.pool) vkDestroyCommandPool(g.device, g.pool, nullptr);
             if (g.swapchain) vkDestroySwapchainKHR(g.device, g.swapchain, nullptr);

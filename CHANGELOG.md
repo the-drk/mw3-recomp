@@ -9,8 +9,9 @@ Changes to COD MW3 for PS4. The inherited upstream history is preserved below.
 - Package **00.15** adds the new icon and **COD MW3** app name; gameplay code
   is unchanged from 00.14.
 - Previous build 00.13 passed a 30-minute opening-mission session with reported
-  respawns and checkpoints. Alpha cache behavior, relaunch/resume and mission
-  transitions remain unverified. Occasional frame drops remain.
+  respawns and checkpoints. Subsequent alpha testing confirmed checkpoint resume
+  after relaunch and persistent cache load/save. Mission transitions and longer
+  untimed sessions remain unverified. Occasional frame drops remain.
 
 See [player setup](docs/PS4-SETUP.md) or [developer notes](docs/PS4-DEVELOPMENT.md).
 

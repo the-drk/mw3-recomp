@@ -10,6 +10,7 @@ namespace bootprogress
     inline std::atomic<uint64_t> ringStarted{0}, ringDone{0}, dwordsDone{0}, swaps{0}, vblanks{0};
     // Mirrors stutters::Cost without enabling desktop signal/stack diagnostics.
     inline std::atomic<uint64_t> costUs[7]{};
+    inline std::atomic<uint64_t> renderFrames{0};
 }
 #define MW3_BOOT_COUNT(counter, amount) \
     bootprogress::counter.fetch_add(amount, std::memory_order_relaxed)

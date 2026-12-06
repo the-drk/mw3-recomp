@@ -5,7 +5,7 @@ name: ps4-kit-test
 on:
   workflow_dispatch:
   push:
-    branches: [ps4-port]
+    branches: [main, ps4-port]
     paths: [.github/workflows/ps4-kit-test.yml, CMakeLists.txt, 'cmake/ps4-boot.cmake', 'runtime/ps4/**', 'tests/ps4/**', 'runtime/gpu/vulkan/**', 'runtime/gpu/memory_watch.*', runtime/guest_memory.h, 'third_party/ffmpeg-xenia/**']
 
 permissions:
@@ -24,6 +24,8 @@ jobs:
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
           cmake --build build-host --target ps4-guest-memory-test ps4-signal-context-test
           ctest --test-dir build-host -R '^ps4-(guest-memory|signal-context)-test$' --output-on-failure
+          clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/frame_rate_test.cpp -o build-host/frame-rate-test
+          build-host/frame-rate-test
 
   build:
     runs-on: ubuntu-24.04

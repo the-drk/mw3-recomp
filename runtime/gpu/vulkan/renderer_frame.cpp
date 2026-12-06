@@ -9,6 +9,7 @@
 #include "../../log.h"
 #include "../../pacing_trace.h"
 #include "../../report.h"
+#include "../../ps4/boot_progress.h"
 
 #include <atomic>
 
@@ -586,6 +587,9 @@ namespace vk::renderer::detail
         if (plan.Any()) RecordReadBack(present);
         if (!Submit(plan.Any())) { Skip("frame submission failed"); return; }
         g.frames++;
+#ifdef MW3_PS4_BOOT
+        MW3_BOOT_COUNT(renderFrames, 1);
+#endif
         // This frame's draws are the frame before's from here (State::drawn).
         g.drawnNow ^= 1;
         g.drawn[g.drawnNow].draws.clear();
