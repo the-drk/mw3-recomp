@@ -1,5 +1,9 @@
 # PS4 port
 
+**Current status:** initial untimed campaign alpha; see [PS4-ALPHA.md](PS4-ALPHA.md)
+for installation, validation, known limitations and performance diagnostics.
+The bring-up entries below are historical, not the current compatibility status.
+
 Base: this repository + [the-drk/ps4-kit](https://github.com/the-drk/ps4-kit). No game files, ever.
 `kit-test` passed all checks on a console (5 Dec 2026). Guest memory test 1 ran,
 but failed to map the second physical window with `0x80020010` (`EBUSY`).

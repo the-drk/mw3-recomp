@@ -1,9 +1,13 @@
-// A bounded run of actual MW3 guest code, not an asset-free probe.
+// Actual MW3 guest code: untimed rendering alpha, bounded headless probe.
 #include "run.h"
 #include "platform.h"
 #include "ps4_kit_diag.h"
 #include "ps4/exit_ps4.h"
 #include "ps4/boot_progress.h"
+#include "stutters.h"
+#ifdef MW3_PS4_RENDER
+#include "gpu/vulkan/renderer.h"
+#endif
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
@@ -18,8 +22,8 @@ PS4_DIAG_DATA_DIR("/data/mw3-ps4");
 namespace
 {
 #ifdef MW3_PS4_RENDER
-    constexpr unsigned kGuestSeconds = 1800;
-    constexpr unsigned kWatchdogSeconds = 1860;
+    constexpr unsigned kGuestSeconds = 0;
+    constexpr unsigned kWatchdogSeconds = 0;
 #else
     constexpr unsigned kGuestSeconds = 20;
     constexpr unsigned kWatchdogSeconds = 60;
@@ -31,14 +35,14 @@ namespace
         uint64_t nextTrace = 5000000;
         // POSIX sleep may return early (including during crash handling).
         // Check elapsed time rather than claiming any wakeup is the deadline.
-        while (sceKernelGetProcessTime() - start < uint64_t(kWatchdogSeconds) * 1000000)
+        while (!kWatchdogSeconds || sceKernelGetProcessTime() - start < uint64_t(kWatchdogSeconds) * 1000000)
         {
             sceKernelUsleep(100000);
             const uint64_t elapsed = sceKernelGetProcessTime() - start;
             if (elapsed >= nextTrace)
             {
                 char trace[96];
-                std::snprintf(trace, sizeof trace, "MW3 watchdog alive: %llu seconds",
+                std::snprintf(trace, sizeof trace, "MW3 progress monitor alive: %llu seconds",
                               (unsigned long long)(elapsed / 1000000));
                 ps4_boot_trace(trace);
                 char progress[512];
@@ -55,6 +59,21 @@ namespace
                     (unsigned long long)bootprogress::swaps.load(std::memory_order_relaxed),
                     (unsigned long long)bootprogress::vblanks.load(std::memory_order_relaxed));
                 ps4_boot_trace(progress);
+#ifdef MW3_PS4_RENDER
+                uint64_t pipelineUs = 0, pipelineWaits = 0;
+                vk::renderer::StoodForPipelines(pipelineUs, pipelineWaits);
+                std::snprintf(progress, sizeof progress,
+                    "MW3 perf cumulative us: shaders=%llu pipelines=%llu new_textures=%llu refreshed_textures=%llu gpu_waits=%llu queries=%llu ring=%llu pipeline_standing=%llu waits=%llu",
+                    (unsigned long long)bootprogress::costUs[stutters::kShaders].load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::costUs[stutters::kPipelines].load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::costUs[stutters::kNewTextures].load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::costUs[stutters::kRefreshedTextures].load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::costUs[stutters::kGpuWaits].load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::costUs[stutters::kQueryReads].load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::costUs[stutters::kRingBatches].load(std::memory_order_relaxed),
+                    (unsigned long long)pipelineUs, (unsigned long long)pipelineWaits);
+                ps4_boot_trace(progress);
+#endif
                 nextTrace = elapsed + 5000000;
             }
         }
@@ -81,11 +100,14 @@ int main()
                   kGuestSeconds, kWatchdogSeconds);
     ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
-    ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, native player-1 pad and stereo AudioOut");
+    mkdir("/data/mw3-ps4/cache", 0777);
+    setenv("MW2_PIPELINE_CACHE", "/data/mw3-ps4/cache/pipeline.vkcache", 1);
+    setenv("MW2_SHADER_CACHE", "/data/mw3-ps4/cache/shaders.bin", 1);
+    ps4_boot_trace("MW3 alpha 1: untimed campaign; close through PS4 shell; persistent shader/pipeline caches enabled");
 #else
     ps4_boot_trace("MW3 headless boot: experimental, no graphics/audio/controller output");
 #endif
-    if (!platform::StartThread(Deadline, nullptr, 2 * 1024 * 1024, "mw3-boot-timer")) return 1;
+    if (!platform::StartThread(Deadline, nullptr, 2 * 1024 * 1024, "mw3-progress")) return 1;
     char app[] = "mw3_ps4_boot";
     char xex[] = "/data/mw3-ps4/game/default.xex";
     char game[] = "/data/mw3-ps4/game";

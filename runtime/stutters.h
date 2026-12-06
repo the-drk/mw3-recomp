@@ -18,6 +18,9 @@
 #include <chrono>
 #include <cstdint>
 #include "diagnostics.h"
+#ifdef MW3_PS4_BOOT
+#include "ps4/boot_progress.h"
+#endif
 
 namespace stutters
 {
@@ -78,7 +81,27 @@ namespace stutters
     void Report();
 #else
     inline bool On() { return false; }
+#ifdef MW3_PS4_BOOT
+    static_assert(kCostCount == 7);
+    class Timed
+    {
+    public:
+        explicit Timed(Cost cost) : m_cost(cost), m_from(std::chrono::steady_clock::now()) {}
+        ~Timed()
+        {
+            const auto us = std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - m_from).count();
+            bootprogress::costUs[m_cost].fetch_add(uint64_t(us), std::memory_order_relaxed);
+        }
+        Timed(const Timed&) = delete;
+        Timed& operator=(const Timed&) = delete;
+    private:
+        Cost m_cost;
+        std::chrono::steady_clock::time_point m_from;
+    };
+#else
     struct Timed { explicit Timed(Cost) {} };
+#endif
     inline void TitlePresented() {}
     inline void Finished(uint64_t, bool) {}
     inline void Shown(uint64_t) {}

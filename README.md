@@ -3,7 +3,11 @@
 A work-in-progress PS4 port of *Call of Duty: Modern Warfare 3* (2011), to be
 statically recompiled from **your own Xbox 360 disc**.
 
-**There is no playable build yet.** No game files are included or may be uploaded.
+**Initial PS4 campaign alpha.** Gameplay, stereo audio, controller input,
+death/respawn and checkpoint progression have been tested for 30 minutes in
+`sp_ny_manhattan`. The full campaign and mission transitions are not validated.
+See [Releases](https://github.com/the-drk/mw3-recomp/releases) and
+[the alpha guide](docs/PS4-ALPHA.md). Original game data is not included.
 
 ## Status
 
@@ -11,9 +15,10 @@ statically recompiled from **your own Xbox 360 disc**.
 |---|---|
 | PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
 | Guest memory (`runtime/ps4/`) | test 2 passed all checks on PS4 (5 Dec 2026) |
-| 16 KB write-watch pages | changed, untested |
-| Game runtime on PS4 (threads, crash handling) | runtime test 4 passed, including shadow lifetime and limited concurrency; actual game boot unverified |
-| Graphics, audio, controller | not started |
+| 16 KB write-watch pages | hardware regression tests and gameplay passed; not a concurrency proof |
+| Game runtime on PS4 (threads, crash handling) | 30-minute campaign session; clean scheduled exit |
+| Graphics, audio, controller | Vulkan RADV/VideoOut, 48 kHz stereo AudioOut, native player-1 pad working |
+| Remaining | frame drops, later missions/transitions, relaunch/resume validation; rumble disabled |
 
 ## Hardware test
 
@@ -47,7 +52,9 @@ send `/data/mw3-ps4/crash.log` and `boot-trace.log`. This is not a game build.
 
 The [ps4-kit-test workflow](.github/workflows/ps4-kit-test.yml) builds the test
 package with [ps4-kit](https://github.com/the-drk/ps4-kit) (OpenOrbis, clang 21,
-Mesa RADV). SMB/NFS support is off. There is no build target for the game yet.
+Mesa RADV). SMB/NFS support is off. The local game target uses
+`MW3_PS4_BOOT=ON` and `MW3_PS4_RENDER=ON`; generated PPC code and the original
+XEX stay outside public CI. See [docs/PS4.md](docs/PS4.md).
 
 ## Roadmap
 

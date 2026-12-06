@@ -8,6 +8,8 @@ namespace bootprogress
     // transaction or proof of menu arrival. Never walk guest/thread state here.
     inline std::atomic<uint64_t> opens{0}, openOk{0}, readRequests{0}, readsDone{0}, bytesRead{0};
     inline std::atomic<uint64_t> ringStarted{0}, ringDone{0}, dwordsDone{0}, swaps{0}, vblanks{0};
+    // Mirrors stutters::Cost without enabling desktop signal/stack diagnostics.
+    inline std::atomic<uint64_t> costUs[7]{};
 }
 #define MW3_BOOT_COUNT(counter, amount) \
     bootprogress::counter.fetch_add(amount, std::memory_order_relaxed)
