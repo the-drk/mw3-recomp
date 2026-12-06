@@ -18,8 +18,8 @@ PS4_DIAG_DATA_DIR("/data/mw3-ps4");
 namespace
 {
 #ifdef MW3_PS4_RENDER
-    constexpr unsigned kGuestSeconds = 120;
-    constexpr unsigned kWatchdogSeconds = 180;
+    constexpr unsigned kGuestSeconds = 300;
+    constexpr unsigned kWatchdogSeconds = 360;
 #else
     constexpr unsigned kGuestSeconds = 20;
     constexpr unsigned kWatchdogSeconds = 60;
@@ -81,7 +81,7 @@ int main()
                   kGuestSeconds, kWatchdogSeconds);
     ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
-    ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, native player-1 pad, no audio output");
+    ps4_boot_trace("MW3 rendering boot: experimental RADV/VideoOut, native player-1 pad and stereo AudioOut");
 #else
     ps4_boot_trace("MW3 headless boot: experimental, no graphics/audio/controller output");
 #endif

@@ -18,6 +18,9 @@
 #include "../platform.h"
 #include "../kernel/kernel.h"
 #include "../kernel/voice.h"
+#ifdef MW3_PS4_BOOT
+#include "../ps4/audio_ps4.h"
+#endif
 
 #ifdef MW2_USE_SDL
 #include <SDL3/SDL.h>
@@ -154,7 +157,11 @@ namespace
 
     void OpenOutput()
     {
-#ifdef MW2_ANDROID
+#ifdef MW3_PS4_BOOT
+        if (OutputDisabled()) { LOGI("audio: output disabled (MW2_NO_AUDIO)"); return; }
+        g_outputOpen = ps4audio::Open();
+        if (!g_outputOpen) LOGW("audio: PS4 output unavailable; mixer continues silently");
+#elif defined(MW2_ANDROID)
         if (OutputDisabled()) { LOGI("audio: output disabled (MW2_NO_AUDIO)"); return; }
         // AAudio, in its low-latency mode where the device has one. The sink
         // does the 5.1-to-stereo fold and any rate conversion the device
@@ -199,7 +206,9 @@ namespace
     // Frames of 5.333 ms the host still holds, or 0 without a device.
     uint32_t QueuedFrames()
     {
-#ifdef MW2_ANDROID
+#ifdef MW3_PS4_BOOT
+        return ps4audio::QueuedFrames();
+#elif defined(MW2_ANDROID)
         return android::audio::QueuedFrames();
 #elif defined(MW2_USE_SDL)
         std::lock_guard<std::mutex> guard(g_streamLock);
@@ -495,6 +504,10 @@ void apu::audio::SubmitFrame(uint32_t handle, uint32_t samplesGuestAddress)
     if ((handle & 0xFFFF0000u) != kHandleTag || i >= kMaxClients || !samplesGuestAddress) return;
     g_frames++;
     Dump(samplesGuestAddress);
+#ifdef MW3_PS4_BOOT
+    if (g_outputOpen) ps4audio::Write(guest::Base() + samplesGuestAddress);
+    return;
+#endif
     if (movies::On())
     {
         double queuedMs = QueuedFrames() * (kSamplesPerChannel * 1000.0 / kFrequency), deviceMs = -1.0;

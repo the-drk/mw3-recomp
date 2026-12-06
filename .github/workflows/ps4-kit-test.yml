@@ -149,6 +149,8 @@ jobs:
           mkdir -p "$HOME/ps4kit-build"/{build,logs,out,oelf,host-tools/bin}
           clang++-21 -std=c++20 port/tests/ps4/input_mapping_test.cpp -o "$RUNNER_TEMP/input-mapping-test"
           "$RUNNER_TEMP/input-mapping-test"
+          clang++-21 -std=c++20 -fsanitize=address,undefined port/tests/ps4/audio_conversion_test.cpp -o "$RUNNER_TEMP/audio-conversion-test"
+          "$RUNNER_TEMP/audio-conversion-test"
 
       - name: Restore test compiler cache
         uses: actions/cache@v4
