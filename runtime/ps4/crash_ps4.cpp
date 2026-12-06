@@ -44,7 +44,9 @@ void crash::UnregisterThread() { threadName = nullptr; }
 void crash::Step(const char* name, const char* what)
 {
     step.store(name, std::memory_order_relaxed);
-    ps4_boot_trace("MW3 step: %s (%s)", name, what);
+    char trace[256];
+    std::snprintf(trace, sizeof trace, "MW3 step: %s (%s)", name, what);
+    ps4_boot_trace(trace);
     LOGI("step: %s (%s)", name, what);
 }
 const char* crash::LastStep() { return step.load(std::memory_order_relaxed); }
