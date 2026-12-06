@@ -1,68 +1,65 @@
-# MW3 Recompiled for PS4
+<p align="center">
+  <img src="docs/media/ps4/banner.png" alt="MW3 Recompiled for PS4 — Campaign Alpha" width="100%">
+</p>
 
-A work-in-progress PS4 port of *Call of Duty: Modern Warfare 3* (2011), to be
-statically recompiled from **your own Xbox 360 disc**.
+<p align="center">
+  <a href="https://github.com/the-drk/mw3-recomp/releases/tag/v0.1.0-alpha.1"><b>Download Alpha 1</b></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/the-drk/mw3-recomp/issues">Report a problem</a>
+  &nbsp; · &nbsp;
+  <a href="docs/PS4-DEVELOPMENT.md">Developer docs</a>
+</p>
 
-**There is no playable build yet.** No game files are included or may be uploaded.
+# COD MW3 for PS4
 
-## Status
+Play the **Modern Warfare 3 (2011) campaign** on a homebrew-capable PS4.
+An early, unofficial port with working graphics, sound and controller support.
 
-| Piece | State |
-|---|---|
-| PS4 hardware test (ps4-kit's `kit-test`) | builds in GitHub Actions, not yet run on a console |
-| Guest memory (`runtime/ps4/`) | host test with a faked kernel only, not in the PS4 build |
-| 16 KB write-watch pages | changed, untested |
-| Game runtime on PS4 (threads, crash handling) | not started |
-| Graphics, audio, controller | not started |
+> **Alpha:** expect occasional frame drops and bugs. Tested on PS4 Pro;
+> the full campaign has not been verified. Campaign only; rumble is disabled.
 
-## Hardware test
+## Get started
 
-You need a PS4 that can install homebrew packages. The target console is a PS4 Pro.
-This test is not the game and needs no game files.
+1. Download and install the `.pkg` from [Releases](https://github.com/the-drk/mw3-recomp/releases/tag/v0.1.0-alpha.1).
+2. Copy your extracted **Xbox 360 MW3** game files, including `default.xex`, to
+   `/data/mw3-ps4/game/` on your PS4.
+3. Launch the app and play. **OPTIONS = Start**, **touchpad click = Back**.
 
-1. Open a successful
-   [ps4-kit-test run](https://github.com/the-drk/mw3-recomp/actions/workflows/ps4-kit-test.yml),
-   download `ps4-kit-test-pkg` and unzip it.
-2. Install the `.pkg` and start **PS4 Kit Test**.
-3. It draws test frames, then turns green (all checks passed) or red (a check
-   failed) for 20 seconds, and exits.
-4. Copy `/data/ps4-kit/kit-test.log` off the console over FTP.
+You need your own legally obtained copy of the supported game. Original game
+files are **not included**. See the [setup guide](docs/PS4-SETUP.md) if you need help.
 
-For a crash, freeze or install error, note what happened, the error code and the firmware version.
+## What works
 
-## Building
+- Campaign gameplay with sound and native controller support.
+- Death, respawn and checkpoint progression tested in a 30-minute session.
+- No play timer in Alpha 1. Close the app through the PS4 home screen.
 
-The [ps4-kit-test workflow](.github/workflows/ps4-kit-test.yml) builds the test
-package with [ps4-kit](https://github.com/the-drk/ps4-kit) (OpenOrbis, clang 21,
-Mesa RADV). SMB/NFS support is off. There is no build target for the game yet.
+Later missions and mission transitions still need testing. Shader caching may
+make repeat visits smoother; first-time effects can still stutter.
 
-## Roadmap
+<p align="center">
+  <img src="docs/media/ps4/icon0.png" alt="MW3 Recompiled launcher icon" width="192">
+  <br><sub>Project artwork · not gameplay screenshots</sub>
+</p>
 
-See [docs/PS4.md](docs/PS4.md). Other documents and READMEs in this repository
-come from upstream and do not describe PS4.
+## Found a bug?
+
+[Open an issue](https://github.com/the-drk/mw3-recomp/issues) with your PS4 model,
+firmware, mission and what happened. If possible, attach `mw3-boot.log` and
+`boot-trace.log` from `/data/mw3-ps4/`. **Do not upload game files.**
 
 ## Credits
 
-- [yassinsolim/mw3-recomp](https://github.com/yassinsolim/mw3-recomp): the port
-  this is forked from
-- [mw2-recompiled](https://github.com/PaulCombal/mw2-recompiled) by Paul Combal
-  and contributors: the runtime and recompilation pipeline
-- [mw3recomp](https://github.com/the-drk/mw3recomp) by DrK: the MW3 desktop bring-up
-- [ps4-kit](https://github.com/iHaiDeeZ/ps4-kit) by iHaiDeeZ: the PS4 base
-- [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) (hedge-dev) and
-  [Xenia](https://github.com/xenia-project/xenia)
-- [LibertyRecomp](https://github.com/OZORDI/LibertyRecomp) and
-  [gta4-ps4](https://github.com/plastikman/gta4-ps4): related work
+Built on [yassinsolim/mw3-recomp](https://github.com/yassinsolim/mw3-recomp),
+[mw2-recompiled](https://github.com/PaulCombal/mw2-recompiled),
+[mw3recomp](https://github.com/the-drk/mw3recomp),
+[ps4-kit](https://github.com/iHaiDeeZ/ps4-kit),
+[XenonRecomp](https://github.com/hedge-dev/XenonRecomp) and
+[Xenia](https://github.com/xenia-project/xenia).
+Related work: [LibertyRecomp](https://github.com/OZORDI/LibertyRecomp) and
+[gta4-ps4](https://github.com/plastikman/gta4-ps4).
 
-Third-party licences: [THIRD_PARTY.md](THIRD_PARTY.md).
+[GPL-3.0-only](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-## Licence
-
-[GNU General Public License v3.0 only](LICENSE), as upstream.
-
-## Disclaimer
-
-An unofficial fan project, not affiliated with or endorsed by Activision,
-Infinity Ward, Sledgehammer Games, Microsoft or Sony. Trademarks belong to their
-owners. You need your own legally obtained copy of the game, and what you build
-from it is for your own use only.
+Unofficial fan project. Not affiliated with Activision, Infinity Ward,
+Sledgehammer Games, Microsoft or Sony. Trademarks belong to their owners.

@@ -16,6 +16,7 @@
 #include "../guest.h"
 #include "../image_move.h"
 #include "../log.h"
+#include "../ps4/boot_progress.h"
 #include "../platform.h"
 #include "../away.h"
 #ifdef MW2_ANDROID
@@ -269,6 +270,7 @@ namespace
             next = (now - next > blank * 4) ? now + blank : next + blank;
 
             g.vblanks++;
+            MW3_BOOT_COUNT(vblanks, 1);
             // What this blank can flip: the swaps made before it, with their
             // packets executed (the consumer out of its batch, and nothing
             // written to the ring since it began it).
@@ -478,7 +480,7 @@ void gpu::SetInterruptCallback(uint32_t callback, uint32_t context)
 
 void gpu::Presented() { CensusPresent(); }
 
-void gpu::Swap() { g.frames++; }
+void gpu::Swap() { g.frames++; MW3_BOOT_COUNT(swaps, 1); }
 
 uint64_t gpu::FrameCount() { return g.frames.load(std::memory_order_relaxed); }
 

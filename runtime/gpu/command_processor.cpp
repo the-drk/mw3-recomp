@@ -8,6 +8,7 @@
 #include "memory_watch.h"
 #include "registers.h"
 #include "../counter.h"
+#include "../ps4/boot_progress.h"
 #include "../diagnostics.h"
 #include "../guest.h"
 #include "../image_move.h"
@@ -1468,6 +1469,7 @@ void gpu::detail::DeliverOcclusionQueries()
 
 void gpu::detail::ExecuteRing(uint32_t base, uint32_t readIndex, uint32_t mask, uint32_t dwords)
 {
+    MW3_BOOT_COUNT(ringStarted, 1);
     g.batchWork = 0;
     if constexpr (diag::kOn)
     {
@@ -1482,6 +1484,8 @@ void gpu::detail::ExecuteRing(uint32_t base, uint32_t readIndex, uint32_t mask, 
     g.batchDwords = dwords;
     Source s{ base, readIndex, mask, dwords };
     Execute(s, 0);
+    MW3_BOOT_COUNT(dwordsDone, dwords);
+    MW3_BOOT_COUNT(ringDone, 1);
     g.ringBefore += dwords;
     g.levelCount = 0;
 }

@@ -6,16 +6,33 @@ on:
   workflow_dispatch:
   push:
     branches: [ps4-port]
-    paths: [.github/workflows/ps4-kit-test.yml]
+    paths: [.github/workflows/ps4-kit-test.yml, CMakeLists.txt, 'cmake/ps4-boot.cmake', 'runtime/ps4/**', 'tests/ps4/**', 'runtime/gpu/vulkan/**', 'runtime/gpu/memory_watch.*', runtime/guest_memory.h, 'third_party/ffmpeg-xenia/**']
 
 permissions:
   contents: read
 
 jobs:
+  host-memory-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Guest memory regression tests (fake kernel, ASan/UBSan)
+        run: |
+          cmake -S . -B build-host -G Ninja -DMW2_TESTS_ONLY=ON -DBUILD_TESTING=ON \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build-host --target ps4-guest-memory-test ps4-signal-context-test
+          ctest --test-dir build-host -R '^ps4-(guest-memory|signal-context)-test$' --output-on-failure
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: port
+
       - uses: actions/checkout@v4
         with:
           repository: the-drk/ps4-kit
@@ -26,43 +43,263 @@ jobs:
         run: |
           wget -qO llvm.sh https://apt.llvm.org/llvm.sh
           sudo bash llvm.sh 21
-          sudo apt-get install -y lld-21 llvm-21 ninja-build cmake glslang-tools pkg-config python3-venv
+          sudo apt-get install -y lld-21 llvm-21 ninja-build cmake glslang-tools pkg-config python3-venv ccache
+
+      # Increment these epochs when intentionally refreshing external inputs.
+      # No fallback keys: never mix SDK/toolchain or Mesa patch revisions.
+      - name: Restore OpenOrbis SDK
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/pacbrew-cache
+          key: ps4-sdk-v1-${{ runner.os }}-${{ runner.arch }}-pacbrew
 
       # PacBrew's OpenOrbis, copied out of an unofficial community image.
       - name: OpenOrbis from PacBrew
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
         run: |
           id=$(docker create xfangfang/pacbrew:latest true)
-          sudo mkdir -p /opt
-          sudo docker cp "$id:/opt/pacbrew" /opt/pacbrew
+          docker cp "$id:/opt/pacbrew" "$HOME/pacbrew-cache"
           docker rm "$id"
+          sudo chown -R "$(id -u):$(id -g)" "$HOME/pacbrew-cache"
+
+      - name: Save OpenOrbis SDK
+        if: steps.sdk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/pacbrew-cache
+          key: ${{ steps.sdk-cache.outputs.cache-primary-key }}
+
+      - name: Install cached SDK and prepare kit
+        run: |
+          sudo mkdir -p /opt
+          sudo ln -s "$HOME/pacbrew-cache" /opt/pacbrew
+          ln -s "$GITHUB_WORKSPACE/ps4-kit" "$HOME/ps4-kit"
+          chmod +x ps4-kit/toolchain/*.sh ps4-kit/gpu/*.sh ps4-kit/scripts/*.sh
+          sed -i "s/foreach (fn openat fstatat/foreach (fn getaddrinfo openat fstatat/" ps4-kit/ps4-kit.cmake
+
+      - name: Restore built PS4 dependencies
+        id: deps-cache
+        uses: actions/cache/restore@v4
+        with:
+          # Mesa is consumed directly from its build tree, not an install tree.
+          # Keep its sources/generated headers and Python tools at stable paths.
+          # Test build directories are deliberately not cached.
+          path: |
+            ~/ps4kit-build/sysroot
+            ~/ps4kit-build/build/mesa
+            ~/ps4kit-build/src/mesa
+            ~/ps4kit-build/src/libdrm
+            ~/ps4kit-build/mesa-venv
+            ~/ps4kit-build/mesa-pkgconfig
+            ~/ps4kit-build/mesa-ps4-cross.ini
+            ~/ps4kit-build/host-tools
+          key: ps4-deps-v1-${{ runner.os }}-${{ runner.arch }}-clang21-llvm21.1.6-${{ steps.sdk-cache.outputs.cache-primary-key }}-${{ hashFiles('ps4-kit/toolchain/**', 'ps4-kit/gpu/**', 'ps4-kit/ps4-kit.cmake') }}
+
+      # The kit otherwise streams curl straight into tar without retries. A
+      # reset can leave libcxx/ present but incomplete, so stage and validate
+      # the entire archive before exposing the source tree to its build script.
+      - name: LLVM runtime sources (retryable download)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        run: |
+          LLVM_VER=21.1.6
+          PSB="$HOME/ps4kit-build"
+          mkdir -p "$PSB/src"
+          archive="$RUNNER_TEMP/llvm-project-$LLVM_VER.src.tar.xz"
+          curl --fail --location --retry 5 --retry-all-errors --retry-delay 5 \
+            --connect-timeout 30 --max-time 900 \
+            --output "$archive" \
+            "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VER/llvm-project-$LLVM_VER.src.tar.xz"
+          xz --test "$archive"
+          tar -xJf "$archive" -C "$PSB/src" \
+            "llvm-project-$LLVM_VER.src/"{runtimes,libcxx,libcxxabi,libunwind,libc,cmake,llvm/cmake,llvm/utils/lit,llvm/utils/llvm-lit,third-party}
 
       - name: Sysroot and libc++
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         run: |
           # seed-build-tree.sh expects an existing port's sysroot, so lay the tree out here.
           PSB="$HOME/ps4kit-build"
           mkdir -p "$PSB"/{src,build,out,logs,oelf,host-tools/bin,sysroot/lib}
-          ln -s "$GITHUB_WORKSPACE/ps4-kit" "$HOME/ps4-kit"
-          chmod +x ps4-kit/toolchain/*.sh ps4-kit/gpu/*.sh ps4-kit/scripts/*.sh   # committed without the bit
-          # With netfs off, nothing loads the C library member behind this wrapped name.
-          sed -i "s/foreach (fn openat fstatat/foreach (fn getaddrinfo openat fstatat/" ps4-kit/ps4-kit.cmake
-          z=$(find /opt/pacbrew -name libz.a | head -1)
+          z=$(find -L /opt/pacbrew -name libz.a -print -quit)
           test -n "$z"
           cp "$z" "$PSB/sysroot/lib/"
           bash ~/ps4-kit/toolchain/build-libcxx.sh
 
       - name: Mesa (RADV)
+        if: steps.deps-cache.outputs.cache-hit != 'true'
         run: bash ~/ps4-kit/gpu/build-mesa.sh
+
+      - name: Save built PS4 dependencies before test builds
+        if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/ps4kit-build/sysroot
+            ~/ps4kit-build/build/mesa
+            ~/ps4kit-build/src/mesa
+            ~/ps4kit-build/src/libdrm
+            ~/ps4kit-build/mesa-venv
+            ~/ps4kit-build/mesa-pkgconfig
+            ~/ps4kit-build/mesa-ps4-cross.ini
+            ~/ps4kit-build/host-tools
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Prepare test build directories
+        run: |
+          mkdir -p "$HOME/ps4kit-build"/{build,logs,out,oelf,host-tools/bin}
+          clang++-21 -std=c++20 port/tests/ps4/input_mapping_test.cpp -o "$RUNNER_TEMP/input-mapping-test"
+          "$RUNNER_TEMP/input-mapping-test"
+          clang++-21 -std=c++20 -fsanitize=address,undefined port/tests/ps4/audio_conversion_test.cpp -o "$RUNNER_TEMP/audio-conversion-test"
+          "$RUNNER_TEMP/audio-conversion-test"
+          clang++-21 -std=c++20 -fsanitize=address,undefined port/tests/ps4/perf_timing_test.cpp -o "$RUNNER_TEMP/perf-timing-test"
+          "$RUNNER_TEMP/perf-timing-test"
+
+      - name: Restore test compiler cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ps4-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.deps-cache.outputs.cache-primary-key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            ps4-ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.deps-cache.outputs.cache-primary-key }}-
+
+      - name: Configure compiler cache
+        run: |
+          ccache --set-config=max_size=500M
+          ccache --set-config=compiler_check=content
+          ccache --zero-stats
 
       - name: kit-test package
         run: |
           source ~/ps4-kit/toolchain/env.sh
           B="$PSB/build/kit-test"
-          ps4_cmake -S ~/ps4-kit/samples/kit-test -B "$B" -G Ninja -DKIT_TEST_VERSION=00.01 -DPS4_KIT_NETFS=OFF
+          ps4_cmake -S ~/ps4-kit/samples/kit-test -B "$B" -G Ninja -DKIT_TEST_VERSION=00.01 -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           ninja -C "$B"
           mkdir -p "$B/stage/sce_sys" out
           cp "$B/kit_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
           NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" PKIT00001 "PS4 Kit Test" 00.01 PS4KITTEST "$PWD/out"
+
+      - name: Vulkan transfer and VideoOut probe package (asset-free)
+        run: |
+          source ~/ps4-kit/toolchain/env.sh
+          B="$PSB/build/vulkan-test"
+          ps4_cmake -S port/tests/ps4/vulkan-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build "$B" --parallel 2
+          # Compile-only coverage must reject startup dispatch too: no private
+          # game link is needed to detect renderer IFUNC symbols.
+          find "$B/CMakeFiles/renderer_compile_check.dir" -name '*.obj' -print0 |
+            xargs -0 llvm-readelf-21 --symbols > "$RUNNER_TEMP/ps4-renderer-symbols"
+          if grep -E ' (IFUNC|GNU_IFUNC) ' "$RUNNER_TEMP/ps4-renderer-symbols"; then
+            echo 'PS4 renderer must not require loader-time IFUNC dispatch' >&2
+            exit 1
+          fi
+          mkdir -p "$B/stage/sce_sys" out-vulkan
+          cp "$B/vulkan_test_eboot/eboot.bin" "$B/stage/"
+          cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
+          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWVK00001 "MW3 Vulkan Test" 00.02 MW3VULKAN "$PWD/out-vulkan"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vulkan-test
+          path: |
+            out-vulkan/*.pkg
+            ~/ps4kit-build/build/vulkan-test/vulkan_test
+          if-no-files-found: error
+
+      - name: Headless game platform and decoder cross-compile (asset-free)
+        run: |
+          source ~/ps4-kit/toolchain/env.sh
+          B="$PSB/build/boot-compile"
+          ps4_cmake -S port/tests/ps4/boot-compile -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          cmake --build "$B" --parallel 2
+
+      - name: Export reusable PS4 C++ runtime (no game code)
+        run: |
+          mkdir -p out-toolchain
+          # Include format-helper headers, not the host Vulkan loader/library.
+          cp -a "$HOME/ps4kit-build/src/mesa/include/vulkan" "$HOME/ps4kit-build/sysroot/include/"
+          if [ -d "$HOME/ps4kit-build/src/mesa/include/vk_video" ]; then
+            cp -a "$HOME/ps4kit-build/src/mesa/include/vk_video" "$HOME/ps4kit-build/sysroot/include/"
+          fi
+          tar -czf out-toolchain/ps4-sysroot.tar.gz -C "$HOME/ps4kit-build" sysroot
+          # Rendering boots link the same public RADV archives as the probe.
+          # Export only libraries/headers, not the dependency's object files or
+          # build rules with runner-specific paths. Never include game inputs.
+          (
+            cd "$HOME/ps4kit-build"
+            export_root="$RUNNER_TEMP/ps4-mesa-export"
+            mkdir -p "$export_root/src/mesa"
+            cp -a src/mesa/include "$export_root/src/mesa/"
+            # Meson emits thin archives referencing build-tree objects. MRI
+            # ADDLIB copies their members into portable, regular archives.
+            while IFS= read -r archive; do
+              mkdir -p "$export_root/$(dirname "$archive")"
+              printf 'CREATE %s\nADDLIB %s\nSAVE\nEND\n' \
+                "$export_root/$archive" "$PWD/$archive" | llvm-ar-21 -M
+              test "$(head -c 7 "$export_root/$archive")" = '!<arch>'
+            done < <(find build/mesa -type f -name '*.a' -print)
+            test -f "$export_root/build/mesa/src/amd/vulkan/libvulkan_radeon.a"
+            tar -czf "$GITHUB_WORKSPACE/out-toolchain/ps4-mesa-link.tar.gz" -C "$export_root" build src
+          )
+          printf '%s\n' 'kit=e06a0151b4cf139b4184152061d57d43a1476cd9' 'clang=21' 'llvm-runtime=21.1.6' > out-toolchain/versions.txt
+          sha256sum out-toolchain/ps4-sysroot.tar.gz > out-toolchain/SHA256SUMS
+          sha256sum out-toolchain/ps4-mesa-link.tar.gz >> out-toolchain/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps4-cxx-runtime
+          path: out-toolchain/*
+          if-no-files-found: error
+
+      - name: guest memory test package
+        run: |
+          source ~/ps4-kit/toolchain/env.sh
+          B="$PSB/build/guest-test"
+          ps4_cmake -S port/tests/ps4/guest-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ninja -C "$B"
+          mkdir -p "$B/stage/sce_sys" out-guest
+          cp "$B/guest_test_eboot/eboot.bin" "$B/stage/"
+          cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
+          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWGM00001 "MW3 Guest Memory Test" 00.02 MW3GUESTMEM "$PWD/out-guest"
+
+      - name: runtime test package
+        run: |
+          source ~/ps4-kit/toolchain/env.sh
+          B="$PSB/build/runtime-test"
+          ps4_cmake -S port/tests/ps4/runtime-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          ninja -C "$B"
+          mkdir -p "$B/stage/sce_sys" out-runtime
+          cp "$B/runtime_test_eboot/eboot.bin" "$B/stage/"
+          cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
+          NO_RIGHT_SPRX=1 bash ~/ps4-kit/scripts/make-pkg.sh "$B/stage" MWRT00001 "MW3 Runtime Test" 00.04 MW3RUNTIME "$PWD/out-runtime"
+
+      - name: Runtime test ELF for symbolization
+        uses: actions/upload-artifact@v4
+        with:
+          name: runtime-test-elf
+          path: ~/ps4kit-build/build/runtime-test/runtime_test
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-test-pkg
+          path: out-runtime/*.pkg
+          if-no-files-found: error
+
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: guest-memory-test-pkg
+          path: out-guest/*.pkg
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:

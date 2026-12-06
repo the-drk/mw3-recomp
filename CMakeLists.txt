@@ -1,6 +1,15 @@
 cmake_minimum_required(VERSION 3.20)
 project(mw2recomp CXX)
 
+# Private, headless game bring-up. This must precede desktop dependency and
+# title selection; it has its own strict input checks and no asset downloads.
+option(MW3_PS4_BOOT "Build the experimental PS4 MW3 guest boot executable" OFF)
+if(MW3_PS4_BOOT)
+    enable_language(C ASM)
+    include(cmake/ps4-boot.cmake)
+    return()
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -15,6 +24,22 @@ include(CTest)
 # Everything registered runs without game files, a disc or a GPU.
 enable_testing()
 if(BUILD_TESTING)
+    add_executable(ps4-signal-context-test tests/ps4/signal_context_test.cpp)
+    target_include_directories(ps4-signal-context-test PRIVATE "${CMAKE_SOURCE_DIR}/runtime")
+    add_test(NAME ps4-signal-context-test COMMAND ps4-signal-context-test)
+    # PS4 layout/allocation logic against a Linux memfd-backed fake kernel.
+    # No SDK or game assets; this does not validate Orbis kernel behaviour.
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT ANDROID)
+        add_executable(ps4-guest-memory-test tests/ps4/guest_memory_ps4_test.cpp
+                       runtime/ps4/guest_memory_ps4.cpp)
+        target_include_directories(ps4-guest-memory-test PRIVATE
+            "${CMAKE_SOURCE_DIR}/tests/ps4/fake" "${CMAKE_SOURCE_DIR}/runtime")
+        target_compile_definitions(ps4-guest-memory-test PRIVATE MW3_TITLE=1 MW2_NO_LOGGING=1)
+        find_package(Threads REQUIRED)
+        target_link_libraries(ps4-guest-memory-test PRIVATE Threads::Threads)
+        add_test(NAME ps4-guest-memory-test COMMAND ps4-guest-memory-test)
+        set_tests_properties(ps4-guest-memory-test PROPERTIES TIMEOUT 60)
+    endif()
     add_executable(xex-header-test tests/xex_header_test.cpp runtime/install/xex.cpp runtime/install/crypto.cpp)
     target_include_directories(xex-header-test PRIVATE "${CMAKE_SOURCE_DIR}")
     add_test(NAME xex-header-test COMMAND xex-header-test)
