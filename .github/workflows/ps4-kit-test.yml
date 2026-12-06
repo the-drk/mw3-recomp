@@ -210,8 +210,19 @@ jobs:
             cp -a "$HOME/ps4kit-build/src/mesa/include/vk_video" "$HOME/ps4kit-build/sysroot/include/"
           fi
           tar -czf out-toolchain/ps4-sysroot.tar.gz -C "$HOME/ps4kit-build" sysroot
+          # Rendering boots link the same public RADV archives as the probe.
+          # Export only libraries/headers, not the dependency's object files or
+          # build rules with runner-specific paths. Never include game inputs.
+          (
+            cd "$HOME/ps4kit-build"
+            find build/mesa -type f -name '*.a' -print > "$RUNNER_TEMP/ps4-mesa-files"
+            test -s "$RUNNER_TEMP/ps4-mesa-files"
+            printf '%s\n' src/mesa/include >> "$RUNNER_TEMP/ps4-mesa-files"
+            tar -czf "$GITHUB_WORKSPACE/out-toolchain/ps4-mesa-link.tar.gz" -T "$RUNNER_TEMP/ps4-mesa-files"
+          )
           printf '%s\n' 'kit=e06a0151b4cf139b4184152061d57d43a1476cd9' 'clang=21' 'llvm-runtime=21.1.6' > out-toolchain/versions.txt
           sha256sum out-toolchain/ps4-sysroot.tar.gz > out-toolchain/SHA256SUMS
+          sha256sum out-toolchain/ps4-mesa-link.tar.gz >> out-toolchain/SHA256SUMS
 
       - uses: actions/upload-artifact@v4
         with:
