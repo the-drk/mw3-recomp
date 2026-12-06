@@ -180,6 +180,14 @@ jobs:
           ps4_cmake -S port/tests/ps4/vulkan-test -B "$B" -G Ninja -DPS4_KIT="$HOME/ps4-kit" -DPS4_KIT_NETFS=OFF \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           cmake --build "$B" --parallel 2
+          # Compile-only coverage must reject startup dispatch too: no private
+          # game link is needed to detect renderer IFUNC symbols.
+          find "$B/CMakeFiles/renderer_compile_check.dir" -name '*.obj' -print0 |
+            xargs -0 llvm-readelf-21 --symbols > "$RUNNER_TEMP/ps4-renderer-symbols"
+          if grep -E ' (IFUNC|GNU_IFUNC) ' "$RUNNER_TEMP/ps4-renderer-symbols"; then
+            echo 'PS4 renderer must not require loader-time IFUNC dispatch' >&2
+            exit 1
+          fi
           mkdir -p "$B/stage/sce_sys" out-vulkan
           cp "$B/vulkan_test_eboot/eboot.bin" "$B/stage/"
           cp ~/ps4-kit/samples/kit-test/sce_sys/icon0.png "$B/stage/sce_sys/"
