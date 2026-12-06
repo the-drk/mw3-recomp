@@ -18,8 +18,8 @@ PS4_DIAG_DATA_DIR("/data/mw3-ps4");
 namespace
 {
 #ifdef MW3_PS4_RENDER
-    constexpr unsigned kGuestSeconds = 300;
-    constexpr unsigned kWatchdogSeconds = 360;
+    constexpr unsigned kGuestSeconds = 1800;
+    constexpr unsigned kWatchdogSeconds = 1860;
 #else
     constexpr unsigned kGuestSeconds = 20;
     constexpr unsigned kWatchdogSeconds = 60;
