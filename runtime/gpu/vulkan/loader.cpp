@@ -5,7 +5,9 @@
 
 #include "../../log.h"
 
-#ifdef MW2_ANDROID
+#ifdef MW3_PS4_BOOT
+#include "ps4_vk_wsi.h"
+#elif defined(MW2_ANDROID)
 #include "../../android/android.h"
 #else
 #include <dlfcn.h>
@@ -59,7 +61,10 @@ bool vk::loader::Open(std::string& error)
     if (g_opened) return true;
 
     void* entry = nullptr;
-#ifdef MW2_ANDROID
+#ifdef MW3_PS4_BOOT
+    entry = ps4kit::vk_get_instance_proc_addr();
+    g_description = "ps4-kit RADV / VideoOut WSI";
+#elif defined(MW2_ANDROID)
     entry = android::driver::Open(error);
     g_description = android::driver::Description();
 #else

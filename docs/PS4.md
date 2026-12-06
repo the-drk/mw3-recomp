@@ -149,6 +149,23 @@ unchanged counters do not establish a deadlock, and audio reads alone cannot
 prove loading or menu arrival. Rendering/audio output/controller integration
 remain disabled.
 
+Hardware test 00.06 confirmed continued reads (68.2 to 142.9 MB), completed
+GPU batches (269 to 1186) and guest swaps (254 to 1162) across the four
+five-second snapshots, then a clean shell close. These are not displayed
+frames and do not prove menu arrival.
+
+The next asset-free `tests/ps4/vulkan-test` package uses the pinned kit's
+RADV/VideoOut WSI, never the desktop Vulkan loader. It reports capabilities,
+checks a fenced 64 KiB GPU copy/readback and presents red, green, then blue
+over 360 FIFO frames. GPU fences and an independent 60-second shell-close
+watchdog bound the test. VideoOut submitted/shown flip counts are logged;
+the user must verify the colours visually (flip counts do not prove pixels).
+CI builds/packages this probe and compile-checks the runtime's PS4 loader.
+It contains no game assets, installs separately as `MWVK00001`, and writes
+`vulkan-test.log` and `boot-trace.log` under `/data/mw3-ps4/`.
+The proven headless game build remains unchanged; the game's presenter is
+not yet connected to PS4 WSI.
+
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 
 ```sh
