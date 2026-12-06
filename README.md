@@ -1,88 +1,65 @@
-# MW3 Recompiled for PS4
+<p align="center">
+  <img src="docs/media/ps4/banner.png" alt="MW3 Recompiled for PS4 — Campaign Alpha" width="100%">
+</p>
 
-A work-in-progress PS4 port of *Call of Duty: Modern Warfare 3* (2011), to be
-statically recompiled from **your own Xbox 360 disc**.
+<p align="center">
+  <a href="https://github.com/the-drk/mw3-recomp/releases/tag/v0.1.0-alpha.1"><b>Download Alpha 1</b></a>
+  &nbsp; · &nbsp;
+  <a href="https://github.com/the-drk/mw3-recomp/issues">Report a problem</a>
+  &nbsp; · &nbsp;
+  <a href="docs/PS4-DEVELOPMENT.md">Developer docs</a>
+</p>
 
-**Initial PS4 campaign alpha.** Gameplay, stereo audio, controller input,
-death/respawn and checkpoint progression have been tested for 30 minutes in
-`sp_ny_manhattan`. The full campaign and mission transitions are not validated.
-See [Releases](https://github.com/the-drk/mw3-recomp/releases) and
-[the alpha guide](docs/PS4-ALPHA.md). Original game data is not included.
+# COD MW3 for PS4
 
-## Status
+Play the **Modern Warfare 3 (2011) campaign** on a homebrew-capable PS4.
+An early, unofficial port with working graphics, sound and controller support.
 
-| Piece | State |
-|---|---|
-| PS4 hardware test (ps4-kit's `kit-test`) | all checks passed on a PS4 (5 Dec 2026) |
-| Guest memory (`runtime/ps4/`) | test 2 passed all checks on PS4 (5 Dec 2026) |
-| 16 KB write-watch pages | hardware regression tests and gameplay passed; not a concurrency proof |
-| Game runtime on PS4 (threads, crash handling) | 30-minute campaign session; clean scheduled exit |
-| Graphics, audio, controller | Vulkan RADV/VideoOut, 48 kHz stereo AudioOut, native player-1 pad working |
-| Remaining | frame drops, later missions/transitions, relaunch/resume validation; rumble disabled |
+> **Alpha:** expect occasional frame drops and bugs. Tested on PS4 Pro;
+> the full campaign has not been verified. Campaign only; rumble is disabled.
 
-## Hardware test
+## Get started
 
-You need a PS4 that can install homebrew packages. The target console is a PS4 Pro.
-This test is not the game and needs no game files.
+1. Download and install the `.pkg` from [Releases](https://github.com/the-drk/mw3-recomp/releases/tag/v0.1.0-alpha.1).
+2. Copy your extracted **Xbox 360 MW3** game files, including `default.xex`, to
+   `/data/mw3-ps4/game/` on your PS4.
+3. Launch the app and play. **OPTIONS = Start**, **touchpad click = Back**.
 
-1. Open a successful
-   [ps4-kit-test run](https://github.com/the-drk/mw3-recomp/actions/workflows/ps4-kit-test.yml),
-   download `ps4-kit-test-pkg` and unzip it.
-2. Install the `.pkg` and start **PS4 Kit Test**.
-3. It draws test frames, then turns green (all checks passed) or red (a check
-   failed) for 20 seconds, and exits.
-4. Copy `/data/ps4-kit/kit-test.log` off the console over FTP.
+You need your own legally obtained copy of the supported game. Original game
+files are **not included**. See the [setup guide](docs/PS4-SETUP.md) if you need help.
 
-For a crash, freeze or install error, note what happened, the error code and the firmware version.
+## What works
 
-## Guest memory test
+- Campaign gameplay with sound and native controller support.
+- Death, respawn and checkpoint progression tested in a 30-minute session.
+- No play timer in Alpha 1. Close the app through the PS4 home screen.
 
-From the same run, download `guest-memory-test-pkg`, install it and start
-**MW3 Guest Memory Test**. It shows no results on screen and exits by itself.
-Copy `/data/mw3-ps4/guest-test.log` off the console.
+Later missions and mission transitions still need testing. Shader caching may
+make repeat visits smoother; first-time effects can still stutter.
 
-## Runtime test
+<p align="center">
+  <img src="docs/media/ps4/icon0.png" alt="MW3 Recompiled launcher icon" width="192">
+  <br><sub>Project artwork · not gameplay screenshots</sub>
+</p>
 
-Download `runtime-test-pkg` from a successful **ps4-kit-test** workflow run,
-extract and install it, then launch **MW3 Runtime Test**. It exits automatically
-and writes `/data/mw3-ps4/runtime-test.log`. Send that log; if it crashes, also
-send `/data/mw3-ps4/crash.log` and `boot-trace.log`. This is not a game build.
+## Found a bug?
 
-## Building
-
-The [ps4-kit-test workflow](.github/workflows/ps4-kit-test.yml) builds the test
-package with [ps4-kit](https://github.com/the-drk/ps4-kit) (OpenOrbis, clang 21,
-Mesa RADV). SMB/NFS support is off. The local game target uses
-`MW3_PS4_BOOT=ON` and `MW3_PS4_RENDER=ON`; generated PPC code and the original
-XEX stay outside public CI. See [docs/PS4.md](docs/PS4.md).
-
-## Roadmap
-
-See [docs/PS4.md](docs/PS4.md). Other documents and READMEs in this repository
-come from upstream and do not describe PS4.
+[Open an issue](https://github.com/the-drk/mw3-recomp/issues) with your PS4 model,
+firmware, mission and what happened. If possible, attach `mw3-boot.log` and
+`boot-trace.log` from `/data/mw3-ps4/`. **Do not upload game files.**
 
 ## Credits
 
-- [yassinsolim/mw3-recomp](https://github.com/yassinsolim/mw3-recomp): the port
-  this is forked from
-- [mw2-recompiled](https://github.com/PaulCombal/mw2-recompiled) by Paul Combal
-  and contributors: the runtime and recompilation pipeline
-- [mw3recomp](https://github.com/the-drk/mw3recomp) by DrK: the MW3 desktop bring-up
-- [ps4-kit](https://github.com/iHaiDeeZ/ps4-kit) by iHaiDeeZ: the PS4 base
-- [XenonRecomp](https://github.com/hedge-dev/XenonRecomp) (hedge-dev) and
-  [Xenia](https://github.com/xenia-project/xenia)
-- [LibertyRecomp](https://github.com/OZORDI/LibertyRecomp) and
-  [gta4-ps4](https://github.com/plastikman/gta4-ps4): related work
+Built on [yassinsolim/mw3-recomp](https://github.com/yassinsolim/mw3-recomp),
+[mw2-recompiled](https://github.com/PaulCombal/mw2-recompiled),
+[mw3recomp](https://github.com/the-drk/mw3recomp),
+[ps4-kit](https://github.com/iHaiDeeZ/ps4-kit),
+[XenonRecomp](https://github.com/hedge-dev/XenonRecomp) and
+[Xenia](https://github.com/xenia-project/xenia).
+Related work: [LibertyRecomp](https://github.com/OZORDI/LibertyRecomp) and
+[gta4-ps4](https://github.com/plastikman/gta4-ps4).
 
-Third-party licences: [THIRD_PARTY.md](THIRD_PARTY.md).
+[GPL-3.0-only](LICENSE) · [Third-party notices](THIRD_PARTY.md)
 
-## Licence
-
-[GNU General Public License v3.0 only](LICENSE), as upstream.
-
-## Disclaimer
-
-An unofficial fan project, not affiliated with or endorsed by Activision,
-Infinity Ward, Sledgehammer Games, Microsoft or Sony. Trademarks belong to their
-owners. You need your own legally obtained copy of the game, and what you build
-from it is for your own use only.
+Unofficial fan project. Not affiliated with Activision, Infinity Ward,
+Sledgehammer Games, Microsoft or Sony. Trademarks belong to their owners.

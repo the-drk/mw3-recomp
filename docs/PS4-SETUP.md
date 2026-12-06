@@ -1,0 +1,44 @@
+# Playing on PS4
+
+## You need
+
+- A PS4 able to install homebrew packages. Testing so far is on PS4 Pro.
+- The latest alpha `.pkg` from [Releases](https://github.com/the-drk/mw3-recomp/releases).
+- Your own extracted, supported **Xbox 360 Modern Warfare 3 (2011)** game files.
+  PS3, PC and remastered game files are not substitutes.
+
+## Install
+
+1. Back up any existing saves in `/data/mw3-ps4/saves/`.
+2. Install the `.pkg` on your PS4.
+3. Transfer the game files to `/data/mw3-ps4/game/` using your usual file-transfer
+   tool. `default.xex` must be directly inside that folder, not another subfolder.
+   Keep the extracted game's folder structure intact.
+4. Launch **COD MW3**.
+
+Updates replace earlier boot-test packages (title ID `MWBT00001`). Existing
+game files and saves are retained. Alpha 1 has no play timer; close through the
+PS4 home screen.
+
+## Controls
+
+| PS4 | Game |
+|---|---|
+| OPTIONS | Start |
+| Touchpad click | Back |
+| Cross / Circle / Square / Triangle | A / B / X / Y |
+
+Other controls follow the game's controller layout. Rumble is disabled.
+
+## Before reporting a problem
+
+This is an early campaign alpha. Occasional frame drops remain; later missions
+are not fully tested. Keep `/data/mw3-ps4/cache/` between runs so the game can
+reuse compiled shaders. Do not share these generated caches.
+
+Copy `mw3-boot.log`, `boot-trace.log`, and `crash.log` (if present) from
+`/data/mw3-ps4/` **before launching again**. Include your console model,
+firmware, mission and a short description. Redact personal information and
+never upload the original game files.
+
+Advanced compatibility and performance notes: [developer guide](PS4-DEVELOPMENT.md).
