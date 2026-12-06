@@ -139,6 +139,16 @@ kit's documented `ps4_kit_exit` shell-managed close path. Route boot exits
 through that existing kit API; a clean console close still needs verification.
 This bounded startup result does not establish menu boot or gameplay.
 
+Hardware test 00.05 confirmed the bounded run and shell-managed close without
+an application error: guest entry at 0.579 s, deadline at 20.579 s, and shell
+close requested with code zero at 21.076 s. The next probe samples relaxed
+atomic activity counters every five seconds: file opens/successes, read
+requests/completed transfers/bytes, ring batches started/completed/dwords,
+swaps and vblanks. Vblanks alone are host timer activity, not guest progress;
+unchanged counters do not establish a deadlock, and audio reads alone cannot
+prove loading or menu arrival. Rendering/audio output/controller integration
+remain disabled.
+
 With the pinned kit and its SDK/libc++ installed, from WSL/Linux:
 
 ```sh

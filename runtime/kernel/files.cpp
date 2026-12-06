@@ -21,6 +21,7 @@
 #include "../log.h"
 #include "../movie_trace.h"
 #include "../title_pulse.h"
+#include "../ps4/boot_progress.h"
 
 #include <algorithm>
 #include <atomic>
@@ -773,6 +774,7 @@ void kernel::ReportMissingFiles()
 
 PPC_FUNC(__imp__NtCreateFile)
 {
+    MW3_BOOT_COUNT(opens, 1);
     auto* handleOut = GuestPtr<be32>(ctx.r3.u32);
     std::string name = ReadObjectName(ctx.r5.u32);
     auto* iosb = GuestPtr<XIoStatusBlock>(ctx.r6.u32);
@@ -781,6 +783,7 @@ PPC_FUNC(__imp__NtCreateFile)
     uint32_t handle = 0, information = 0;
     uint32_t status = OpenFileCommon("NtCreateFile", name, ctx.r4.u32, ctx.r10.u32,
                                      options, handle, information);
+    if (status == X_STATUS_SUCCESS) MW3_BOOT_COUNT(openOk, 1);
     if (handleOut && status == X_STATUS_SUCCESS) *handleOut = handle;
     if (iosb) { iosb->status = status; iosb->information = (status == X_STATUS_SUCCESS) ? information : 0u; }
     ctx.r3.u64 = status;
@@ -788,6 +791,7 @@ PPC_FUNC(__imp__NtCreateFile)
 
 PPC_FUNC(__imp__NtOpenFile)
 {
+    MW3_BOOT_COUNT(opens, 1);
     auto* handleOut = GuestPtr<be32>(ctx.r3.u32);
     std::string name = ReadObjectName(ctx.r5.u32);
     auto* iosb = GuestPtr<XIoStatusBlock>(ctx.r6.u32);
@@ -795,6 +799,7 @@ PPC_FUNC(__imp__NtOpenFile)
     uint32_t handle = 0, information = 0;
     uint32_t status = OpenFileCommon("NtOpenFile", name, ctx.r4.u32, FILE_OPEN,
                                      ctx.r8.u32, handle, information);
+    if (status == X_STATUS_SUCCESS) MW3_BOOT_COUNT(openOk, 1);
     if (handleOut && status == X_STATUS_SUCCESS) *handleOut = handle;
     if (iosb) { iosb->status = status; iosb->information = (status == X_STATUS_SUCCESS) ? information : 0u; }
     ctx.r3.u64 = status;
@@ -802,6 +807,7 @@ PPC_FUNC(__imp__NtOpenFile)
 
 PPC_FUNC(__imp__NtReadFile)
 {
+    MW3_BOOT_COUNT(readRequests, 1);
     auto file = std::dynamic_pointer_cast<FileObject>(LookupHandle(ctx.r3.u32));
     // A title that reads a level's fastfile is alive, whatever its main
     // thread is waiting for (title_pulse.h). Not any file: its sound goes on
@@ -891,6 +897,8 @@ PPC_FUNC(__imp__NtReadFile)
         if (movies::On())
             movies::Read(file->path.filename().string().c_str(), length, offset, movies::Clock() - began);
         std::memcpy(guest::Base() + buffer, bounce.data(), got);
+        MW3_BOOT_COUNT(bytesRead, got);
+        MW3_BOOT_COUNT(readsDone, 1);
         uint32_t status = (got == 0 && length != 0) ? X_STATUS_END_OF_FILE : X_STATUS_SUCCESS;
         if (iosb) { iosb->status = status; iosb->information = uint32_t(got); }
         if (event) event->Set();

@@ -3,6 +3,7 @@
 #include "platform.h"
 #include "ps4_kit_diag.h"
 #include "ps4/exit_ps4.h"
+#include "ps4/boot_progress.h"
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
@@ -32,6 +33,20 @@ namespace
                 std::snprintf(trace, sizeof trace, "MW3 watchdog alive: %llu seconds",
                               (unsigned long long)(elapsed / 1000000));
                 ps4_boot_trace(trace);
+                char progress[512];
+                std::snprintf(progress, sizeof progress,
+                    "MW3 progress: opens=%llu ok=%llu reads_requested=%llu reads_completed=%llu bytes=%llu ring_started=%llu ring_completed=%llu dwords=%llu swaps=%llu vblanks=%llu",
+                    (unsigned long long)bootprogress::opens.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::openOk.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::readRequests.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::readsDone.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::bytesRead.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::ringStarted.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::ringDone.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::dwordsDone.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::swaps.load(std::memory_order_relaxed),
+                    (unsigned long long)bootprogress::vblanks.load(std::memory_order_relaxed));
+                ps4_boot_trace(progress);
                 nextTrace = elapsed + 5000000;
             }
         }
