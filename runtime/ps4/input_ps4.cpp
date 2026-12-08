@@ -13,6 +13,7 @@ namespace ps4input
         int handle = -1;
         bool initialized = false, connected = false, saidStart = false, saidRumble = false;
         uint8_t lastLarge = 0, lastSmall = 0; // motors as last sent; a new pad starts still
+        bool motorsKnown = false;
         std::chrono::steady_clock::time_point retry;
     }
 
@@ -49,15 +50,30 @@ namespace ps4input
             LOGI("ps4 input: player 1 %s (read=%08X); OPTIONS=Start, touchpad=Back, cross=A", present ? "connected" : "disconnected", unsigned(result));
             connected = present;
             lastLarge = lastSmall = 0;
+            motorsKnown = false;
         }
         if (result < 0)
         {
+            OrbisPadVibeParam stop{};
+            scePadSetVibration(handle, &stop);
             scePadClose(handle);
             handle = -1;
             lastLarge = lastSmall = 0;
+            motorsKnown = false;
             retry = now + std::chrono::seconds(1);
         }
         if (!present) return false;
+        // Reconnection must establish a stopped state even if the cached
+        // requested values were already zero. Never revive an old pulse.
+        if (!motorsKnown)
+        {
+            OrbisPadVibeParam stop{};
+            if (scePadSetVibration(handle, &stop) >= 0)
+            {
+                lastLarge = lastSmall = 0;
+                motorsKnown = true;
+            }
+        }
         pad.buttons = Buttons(data.buttons);
         if ((pad.buttons & 0x10) && !saidStart)
         {
@@ -86,13 +102,14 @@ namespace ps4input
         if (handle < 0 || !connected) return false;
         // The left motor is the heavy one, as in XInput.
         const uint8_t large = Motor(left), small = Motor(right);
-        if (large == lastLarge && small == lastSmall) return true;
+        if (motorsKnown && large == lastLarge && small == lastSmall) return true;
         OrbisPadVibeParam param{};
         param.lgMotor = large;
         param.smMotor = small;
         const int result = scePadSetVibration(handle, &param);
         if (result < 0)
         {
+            motorsKnown = false;
             if (!saidRumble)
             {
                 LOGW("ps4 input: scePadSetVibration failed (%08X)", unsigned(result));
@@ -102,6 +119,7 @@ namespace ps4input
         }
         lastLarge = large;
         lastSmall = small;
+        motorsKnown = true;
         if ((large || small) && !saidRumble)
         {
             LOGI("ps4 input: DualShock 4 rumble active (large=%u, small=%u)", unsigned(large), unsigned(small));

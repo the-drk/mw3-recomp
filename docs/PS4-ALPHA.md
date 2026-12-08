@@ -31,7 +31,9 @@ The preceding 00.13 build completed a 30-minute hardware session in
 working audio/input, no VideoOut timeouts, and clean scheduled shutdown.
 This does not establish whole-campaign completion or mission transitions.
 The tester subsequently confirmed checkpoint save, close, relaunch and resume
-on the alpha. Longer untimed sessions and mission transitions remain unverified.
+on the alpha, and completed Manhattan on test build 00.17; its logs show entry
+into Harbor. Later missions/transitions and longer untimed sessions remain
+unverified. The helicopter shooting sequence has reported severe frame drops.
 
 Occasional significant frame drops remain. Alpha 1 fixes missing persistent
 cache configuration in the PS4 launch path: driver pipeline data and recorded

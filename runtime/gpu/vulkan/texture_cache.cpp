@@ -2148,12 +2148,20 @@ namespace
     {
         if (ids.empty()) return;
         const size_t most = 1 + ReaderThreads();
+        // The consumer owns these slots and joins all readers before reuse.
+        // Keep full-read storage across flushes instead of freeing each batch.
+        static std::vector<gpu::TextureData> retained;
+        retained.resize(most);
         std::vector<Reread> batch;
         batch.reserve(most);
         const auto flush = [&] {
             if (batch.empty()) return;
+            for (size_t i = 0; i < batch.size(); ++i)
+                batch[i].data.bytes.swap(retained[i].bytes);
             PrepareAll(batch.data(), batch.size());
             for (Reread& job : batch) finish(job);
+            for (size_t i = 0; i < batch.size(); ++i)
+                batch[i].data.bytes.swap(retained[i].bytes);
             batch.clear();
         };
         for (const uint64_t id : ids)

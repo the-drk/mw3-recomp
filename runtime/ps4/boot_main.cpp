@@ -7,9 +7,11 @@
 #include "stutters.h"
 #ifdef MW3_PS4_RENDER
 #include "gpu/vulkan/renderer.h"
+#include "gpu/internal.h"
 #endif
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <cstdint>
@@ -33,11 +35,27 @@ namespace
     {
         const uint64_t start = sceKernelGetProcessTime();
         uint64_t nextTrace = 5000000;
+#ifdef MW3_PS4_RENDER
+        // Statistical occupancy, not exact durations: no per-draw clocks or
+        // logging on the renderer hot path. Each window has about 50 samples.
+        const char* stages[64]{};
+        unsigned samples[64]{}, stageCount = 0;
+#endif
         // POSIX sleep may return early (including during crash handling).
         // Check elapsed time rather than claiming any wakeup is the deadline.
         while (!kWatchdogSeconds || sceKernelGetProcessTime() - start < uint64_t(kWatchdogSeconds) * 1000000)
         {
             sceKernelUsleep(100000);
+#ifdef MW3_PS4_RENDER
+            const char* stage = gpu::detail::CurrentDrawStage();
+            if (stage)
+            {
+                unsigned i = 0;
+                while (i < stageCount && std::strcmp(stages[i], stage) != 0) ++i;
+                if (i == stageCount && stageCount < 64) stages[stageCount++] = stage;
+                if (i < stageCount) ++samples[i];
+            }
+#endif
             const uint64_t elapsed = sceKernelGetProcessTime() - start;
             if (elapsed >= nextTrace)
             {
@@ -73,6 +91,20 @@ namespace
                     (unsigned long long)bootprogress::costUs[stutters::kRingBatches].load(std::memory_order_relaxed),
                     (unsigned long long)pipelineUs, (unsigned long long)pipelineWaits);
                 ps4_boot_trace(progress);
+                unsigned top = 0, total = 0;
+                for (unsigned i = 0; i < stageCount; ++i)
+                {
+                    total += samples[i];
+                    if (samples[i] > samples[top]) top = i;
+                }
+                if (total)
+                {
+                    std::snprintf(progress, sizeof progress,
+                        "MW3 stage samples: dominant=%s count=%u/%u (100ms sampling, not CPU/GPU time)",
+                        stages[top], samples[top], total);
+                    ps4_boot_trace(progress);
+                    for (unsigned i = 0; i < stageCount; ++i) samples[i] = 0;
+                }
 #endif
                 nextTrace = elapsed + 5000000;
             }

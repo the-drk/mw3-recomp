@@ -73,8 +73,9 @@ Host ASan/UBSan volume tests passed 224 checks, including byte equivalence,
 allocation reuse, missing-base clearing and failed-read reset. A synthetic
 256x256x8 tiled RGBA host benchmark (500 reads per trial, four trials) took
 2.05–2.16 s with fresh output versus 1.53–1.74 s with reuse. These are host
-microbenchmark results, not PS4 FPS or guaranteed gameplay gains. 00.17 remains
-an unverified hardware experiment; preserve 00.16 for comparison.
+microbenchmark results, not PS4 FPS or guaranteed gameplay gains. The tester
+subsequently completed Manhattan on 00.17 but reported severe drops during
+the helicopter shooting sequence; preserve 00.16/00.17 for comparison.
 
 ### Rumble and overlay experiment (unreleased)
 
@@ -101,6 +102,34 @@ on purpose, as it holds locks the consumer needs); defaulting
 PS4 (untested on RADV; parallel creation has crashed Mali compilers). Try those
 one at a time against a warm baseline.
 
+### 00.18 follow-up
+
+Includes the user's merged rumble/overlay changes from `3c89e92d`. Corrects
+the motor-state cache: after reconnect/reopen or a failed vibration write,
+zero is no longer assumed to have reached the pad. A connected poll establishes
+stopped motors before accepting cached values; a failed read attempts a stop
+before closing the handle. Actual vibration and pause behavior need hardware
+confirmation. This is standard two-motor DS4 rumble, not DualSense haptics.
+
+Extends full-read buffer reuse to end-of-segment batches. Each job has separate
+storage, and buffers are reclaimed only after every reader has joined and all
+staging/finish callbacks have completed. No refresh timing or draw is skipped.
+
+The independent monitor samples the existing atomic renderer-stage label every
+100 ms and reports the dominant stage every five seconds. These statistical
+samples are neither exact CPU timings nor GPU timings; sleeping/waiting threads
+can retain a stage label. They add no per-draw clock calls and help direct the
+next investigation rather than assert that a stage is the bottleneck.
+
+00.17's roughly 742 s trace reported 25.2–60 flips/s (mean of 74 windows:
+53.64). Last logged render-session average was 53.2 FPS, including menus/loading.
+At 156.6–166.7 s, ring time advanced about 10.0 s with almost no pipeline-time
+increase, so low rates cannot be attributed only to compilation. At 197–202 s,
+pipeline time rose about 557 ms alongside a 588 ms presentation gap. Both
+non-compilation costs and new-pipeline hitches remain. Zero VideoOut timeouts
+and zero dropped audio blocks were reported. Exact helicopter timestamps were
+not supplied; do not assign all low-rate windows to that sequence.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the
@@ -124,6 +153,9 @@ rather than retargeting an already-published tag.
 ### Hardware reports and pending checks
 
 - Tester confirmed save, shell close, relaunch and checkpoint resume.
+- Tester completed Manhattan on 00.17; the log subsequently reports
+  `sp_ny_harbor`. One mission transition is now supported by report/logs,
+  not full-campaign or later-transition validation.
 - Repeat-visit logs confirm persistent cache load/save; tester reports smoother
   replay. About 13 minutes of logs contain zero VideoOut timeouts and zero
   dropped audio blocks at the last report. This does not establish stable 60 FPS.
@@ -133,7 +165,7 @@ rather than retargeting an already-published tag.
 Still unverified:
 
 - Install 00.15 and confirm the COD MW3 title/icon.
-- Complete a mission transition.
+- Later missions and further mission transitions.
 - Controlled same-section cold/warm performance comparison.
 - Confirm sustained audio and untimed gameplay beyond 30 minutes.
 
