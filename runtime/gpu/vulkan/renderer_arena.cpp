@@ -2,6 +2,7 @@
 // its entries in the draw table -- copied out of guest memory and the register
 // file into the frame arena.
 #include "renderer_state.h"
+#include "constant_reuse.h"
 #include "../memory_watch.h"
 #include "../../guest.h"
 #include "../../kernel/physical.h"
@@ -493,6 +494,14 @@ namespace vk::renderer::detail
                       "a block of 16 constants is one stamp block");
         const uint32_t base = std::min(gpu::ConstantWindow{ r[gpu::SQ_VS_CONST] }.Base(), 256u);
         State::Cached& table = g.constantTable;
+        // The uploaded indirection table and all blocks it names survive for
+        // this frame slot. Avoid walking/updating every block on draws whose
+        // covered register range has not changed. Include complete 16-vec4
+        // blocks: a later shader may read the rest of the last block.
+        const uint32_t covered = constantreuse::Covered(needed);
+        if (constantreuse::Unchanged(r, table, base, covered))
+            return table.at;
+        const uint64_t stamp = constantreuse::Stamp(r, base, covered);
         bool moved = !table.valid;
         for (uint32_t k = 0; k < (needed + 15) / 16; k++)
         {
@@ -526,11 +535,17 @@ namespace vk::renderer::detail
             g.constantTableWords[k] = at;
             moved = true;
         }
-        if (!moved) return table.at;
+        if (!moved)
+        {
+            table.stamp = stamp;
+            table.base = base;
+            table.count = covered;
+            return table.at;
+        }
         const uint32_t at = CopyIntoArena(g.constantTableWords, sizeof g.constantTableWords,
                                           kArenaConstants);
         if (at == UINT32_MAX) return at;
-        table = { 0, 0, at, true, 0 };
+        table = { stamp, base, at, true, covered };
         return at;
     }
 

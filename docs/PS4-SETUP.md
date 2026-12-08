@@ -36,6 +36,11 @@ To disable these, create an empty file named `disable-lightbar` in
 `/data/mw3-ps4/` and restart the game. Remove it and restart to enable again.
 Radio dialogue through the controller speaker is not available yet.
 
+Test build 00.22 disables detailed draw profiling by default and reduces
+repeated constant-table preparation. It is a performance test, not a verified
+60 FPS fix. Leave `/data/mw3-ps4/cache/` intact. For a useful comparison, replay
+the same checkpoint and route as 00.19 and keep the new logs.
+
 ## Before reporting a problem
 
 This is an early campaign alpha. Occasional frame drops remain; later missions

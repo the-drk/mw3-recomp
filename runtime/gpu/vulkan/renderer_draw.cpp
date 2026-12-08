@@ -766,7 +766,8 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
 {
 #ifdef MW3_PS4_BOOT
     static ps4draw::Selection selection;
-    ps4draw::Draw profile(selection.Next(g.frames));
+    static const bool profileEnabled = env::Flag("MW3_DRAW_PROFILE");
+    ps4draw::Draw profile(profileEnabled && selection.Next(g.frames));
 #define MW3_DRAW_STAGE(stage) profile.Enter(ps4draw::stage)
 #else
 #define MW3_DRAW_STAGE(stage) ((void)0)
@@ -1186,7 +1187,9 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // Before the constants, because the highest index in the run is what says how
     // much of the vertex buffer the fetch constants have to bring across.
     DrawPlace place;
-    gpu::detail::SetCurrentDrawStage("Draw_Indices");
+#ifdef MW3_PS4_BOOT
+    if (profileEnabled) gpu::detail::SetCurrentDrawStage("Draw_Indices");
+#endif
     MW3_DRAW_STAGE(Indices);
     uint32_t lowestVertex = 0;
     uint32_t highestVertex = call.indexCount ? call.indexCount - 1 : 0;
@@ -1209,7 +1212,9 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
 
     // Written again for the shaders an object had the frame before, when
     // they stand in for this draw's (below).
-    gpu::detail::SetCurrentDrawStage("Draw_Constants");
+#ifdef MW3_PS4_BOOT
+    if (profileEnabled) gpu::detail::SetCurrentDrawStage("Draw_Constants");
+#endif
     MW3_DRAW_STAGE(Constants);
     ConstantOffsets constants =
         [&] { Stopwatch watch(g.constantsNanoseconds);
@@ -1596,7 +1601,9 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     if (const uint32_t sampledAsSrgb = TexturesFor(fetches, vertex->translation, pixel->translation, values,
                                                    scaledSlots))
         NoteReadBack(*pixel, sampledAsSrgb);
-    gpu::detail::SetCurrentDrawStage("Draw_StateAndRecord");
+#ifdef MW3_PS4_BOOT
+    if (profileEnabled) gpu::detail::SetCurrentDrawStage("Draw_StateAndRecord");
+#endif
     MW3_DRAW_STAGE(Record);
 
     VkViewport viewport{};

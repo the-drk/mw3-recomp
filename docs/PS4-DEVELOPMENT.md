@@ -217,6 +217,39 @@ verified MW3 sound-alias/voice hook with radio classification, identification
 of its decoded PCM before mixing, and a separately tested speaker sink with
 bounded queues and main-output fallback. Until then all audio remains normal.
 
+### 00.22 lower-overhead gameplay and constant-table reuse
+
+Detailed 00.20 draw profiling is now opt-in. Normal gameplay skips its draw
+selection, timing/atomic accumulation and three extra per-draw stage stores;
+the coarse stage sampler remains. Create `/data/mw3-ps4/enable-draw-profile`
+and restart to enable diagnostic sampling; remove it and restart for normal
+play. The setting is read once before guest startup.
+
+Vertex constant-table preparation now reuses the existing arena table when
+the aligned base is identical, the cached range covers the request, and its
+maximum monotonically increasing register-write stamp is unchanged. Coverage
+rounds to complete 16-vec4 blocks, including unused elements in the last block.
+Base/range changes, writes and frame-slot invalidation retain the existing
+block-walk/copy path. Metadata is refreshed even when that walk finds no table
+address changes. Unaligned bases never take the shortcut. This skips repeated
+block bookkeeping, not vertex-data copies or guest-memory validation.
+
+Standalone ASan/UBSan tests cover shrink/growth, aligned/unaligned base changes,
+full-block writes, unchanged writes, WriteRun, zero windows, final-register
+boundaries and invalidation. The private two-job incremental PS4 build, OELF
+segment and no-IFUNC checks passed; 00.21 executable/symbols/package are kept.
+The 00.19 memory policy, synchronous pipeline prewarm, rumble, minimal submission
+FPS panel and optional mission lightbar remain unchanged. No radio-speaker route.
+
+Motivation: the submitted 00.20 intro trace has 231 ten-second presentation
+windows averaging 47.2 flips/s, 64 below 40, and a sustained 27–31 stretch.
+Constants/vertex preparation is the largest sampled draw section there;
+pipeline compile totals are unchanged across that slow stretch. This does not
+prove profiling caused the drops or that this shortcut will restore 60 FPS.
+Hardware performance/visual correctness and long-session memory stability are
+still unverified. Compare the same intro checkpoint/route against 00.19 with
+cache intact, profiling off, and fresh logs before claiming an improvement.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

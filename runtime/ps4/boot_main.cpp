@@ -156,6 +156,9 @@ int main()
     ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
     mkdir("/data/mw3-ps4/cache", 0777);
+    // Detailed per-draw clocks are diagnostic-only. Normal gameplay keeps
+    // the original coarse stage sampler without the extra per-draw stores.
+    setenv("MW3_DRAW_PROFILE", access("/data/mw3-ps4/enable-draw-profile", F_OK) == 0 ? "1" : "0", 1);
     char memoryOption[16];
     std::snprintf(memoryOption, sizeof memoryOption, "%u", ps4memory::kTextureBudgetMiB);
     setenv("MW2_TEXTURE_BUDGET_MB", memoryOption, 1);
