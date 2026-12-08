@@ -383,6 +383,36 @@ association and timing/gain/pitch/lifetime handling plus hardware speaker
 confirmation. No full-mix or center-channel substitute, no MAIN suppression.
 00.26 is a prerequisite diagnostic, not completed radio playback.
 
+### 00.27 opt-in alias/source-voice association discovery
+
+User confirms both 00.26 tones came from the DS4 built-in speaker. Log shows
+UserService init/lookup success, PADSPK open=20040014, output=256, successful
+last-output-time query and close. This verifies synthetic controller output
+on this user's hardware, not radio isolation or disconnect/reconnection.
+
+Static TU0 evidence: 82324A08 reads alias pointer from startParams+0,
+channel=(alias.flags@60 >>9)&63, writes selected engine slot through incoming
+r4 at 82324AD4, calls 82323578 to construct a source voice, and submits its
+buffer via 82469548. The source table at 83D1ABD4+4*slot is established by
+82323578 (store at 82323680) and stop routines 82324678/82324770/82324868.
+Alias stride 112 is independently visible in 822F0BD0. startParams+40/+48
+are consumed as pitch/volume; log raw float bits, no presumed units/scales.
+
+PS4-campaign-only original-preserving hook copies bounded alias/channel names
+before original call and logs slot/source afterwards with `trace-radio-voices`.
+Only channels containing voice/mission/critical/announcer or exactly local
+are sampled, <=64 starts per channel/launch (<=320 records for those names).
+These are candidates, NOT radio classification. Arithmetic address checks
+are not a mapping validator; use pointers consumed by the original on the
+same thread, no guest reads on the output/pad worker and no retained pointers.
+Failed starts can leave a slot/source which is not a live voice; the return
+and slot are logged, and no routing decisions are made from this trace.
+No XMA decoder/mixer/render/input changes. Disabled path performs one static
+marker check then delegates to original. Enabled trace adds bounded logging
+and therefore is not a performance benchmark. Need runtime evidence and
+further source-object/XMA mapping, voice generation/lifetime, effective gain,
+pitch and playback cursor before diverting any dialogue. No PCM export.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

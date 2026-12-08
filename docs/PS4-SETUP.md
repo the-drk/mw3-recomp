@@ -47,6 +47,16 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.27 adds opt-in dialogue voice discovery, not radio playback.
+Extract the supplied marker ZIP and copy `trace-radio-voices` directly into
+`/data/mw3-ps4/`. Restart, load a section with radio dialogue, play a short
+section, and send both logs plus the mission/dialogue heard. Trace budgets
+are limited to 64 starts per candidate channel per launch. Delete the marker
+and restart to disable; normal dialogue is never muted/diverted. Renderer,
+memory settings, health light and rumble remain at the 00.25 baseline.
+The old `trace-radio-channels` marker is unused. The confirmed 00.26 speaker
+test is retained but its `test-controller-speaker` marker can be removed.
+
 Test build 00.26 keeps 00.25's renderer/memory/health-light settings and adds a
 repaired, opt-in controller-speaker diagnostic. **Radio routing is not yet
 implemented.** Keep the empty `test-controller-speaker` file in
