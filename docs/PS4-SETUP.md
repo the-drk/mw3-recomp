@@ -47,7 +47,14 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
-Test build 00.24 adds optional radio-audio research diagnostics, **not radio
+Test build 00.25 returns to the 00.19 renderer, memory and main-audio baseline,
+while keeping the working health-based controller light and rumble. Later
+profiling/constant-table experiments and radio diagnostics are removed. The
+old `test-controller-speaker`, `trace-radio-channels` and `enable-draw-profile`
+files have no effect in 00.25 and may be deleted. Keep the cache intact.
+Restored hardware performance still needs confirmation.
+
+Test build 00.24 added optional radio-audio research diagnostics, **not radio
 playback**. Normal audio is unchanged. To help test, create these empty files
 in `/data/mw3-ps4/` before launching:
 

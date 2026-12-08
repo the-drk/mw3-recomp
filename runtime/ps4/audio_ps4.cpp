@@ -1,17 +1,10 @@
 #include "audio_ps4.h"
-#include "pad_speaker_probe.h"
 #include "../log.h"
 #include "../platform.h"
 #include <orbis/AudioOut.h>
 #include <orbis/UserService.h>
 #include <array>
 #include <mutex>
-#include <unistd.h>
-
-// OpenOrbis's incomplete enum cannot represent PADSPK. The exported C ABI
-// takes a 32-bit port selector; keep this declaration local to the probe.
-extern "C" int32_t mw3AudioOutOpenPad(int32_t, int32_t, int32_t, uint32_t,
-                                    uint32_t, uint32_t) __asm__("sceAudioOutOpen");
 
 namespace ps4audio
 {
@@ -25,42 +18,6 @@ namespace ps4audio
         uint64_t dropped = 0;
         int handle = -1;
         bool ready = false;
-
-        void SpeakerProbe(void*)
-        {
-            int32_t user = ORBIS_USER_SERVICE_USER_ID_INVALID;
-            if (sceUserServiceGetInitialUser(&user) < 0) return;
-            // Public ABI reference: shadPS4 AudioOut OrbisAudioOutPort::PadSpk
-            // is 4. Our OpenOrbis header only names MAIN. Hardware validation
-            // is the purpose of this opt-in test, not presumed from emulation.
-            constexpr int32_t kPadSpk = 4;
-            const int port = mw3AudioOutOpenPad(user, kPadSpk, 0, ps4speaker::kBlock,
-                ps4speaker::kRate, ORBIS_AUDIO_OUT_PARAM_FORMAT_S16_MONO);
-            LOGI("ps4 speaker probe: PADSPK user=%08X mono 48kHz/256 open=%08X (not radio audio)",
-                unsigned(user), unsigned(port));
-            if (port < 0) return;
-            int volume = 8192; // quarter-scale port volume, in addition to quiet PCM
-            const int gain = sceAudioOutSetVolume(port, 1, &volume);
-            if (gain < 0)
-            {
-                LOGW("ps4 speaker probe: volume failed %08X; no tone sent", unsigned(gain));
-                sceAudioOutClose(port);
-                return;
-            }
-            int result = 0;
-            alignas(16) std::array<int16_t, ps4speaker::kBlock> pcm{};
-            for (uint32_t b = 0; b < ps4speaker::kBlocks + 2; ++b)
-            {
-                pcm = ps4speaker::ProbeBlock(b);
-                result = sceAudioOutOutput(port, pcm.data());
-                if (result < 0) break;
-            }
-            // Drain before close; keep the final submitted buffer alive.
-            if (result >= 0) result = sceAudioOutOutput(port, nullptr);
-            const int closed = sceAudioOutClose(port);
-            LOGI("ps4 speaker probe: finished output=%08X close=%08X; confirm which physical speaker played",
-                unsigned(result), unsigned(closed));
-        }
 
         void Output(void*)
         {
@@ -137,9 +94,6 @@ namespace ps4audio
             sceAudioOutClose(handle);
             return false;
         }
-        if (access("/data/mw3-ps4/test-controller-speaker", F_OK) == 0 &&
-            !platform::StartThread(SpeakerProbe, nullptr, 256 * 1024, "mw3-speaker-test"))
-            LOGW("ps4 speaker probe: could not start diagnostic worker");
         return true;
     }
 

@@ -10,9 +10,6 @@
 #include "../../kernel/physical.h"
 #include "../../log.h"
 #include "../internal.h"
-#ifdef MW3_PS4_BOOT
-#include "ps4/draw_profile.h"
-#endif
 
 #include <algorithm>
 #include <bit>
@@ -152,19 +149,11 @@ namespace vk::renderer::detail
                        entry.destinations == g.resolveDestinations ? 1 : 0;
             };
             uint32_t known = 0;
-            // The six-word cross-slot hash is needed only if the slot misses,
-            // or its entry must be published again. Compute it at most once.
-            uint32_t recentIndex = 0;
-            bool hashed = false;
-            const auto recentPlace = [&] {
-                if (!hashed) { recentIndex = RecentTexture(fetch.d); hashed = true; }
-                return recentIndex;
-            };
             if (!g.drawRecord)
             {
                 known = answers(kept);
                 if (!known)
-                    if (const State::TextureSlot& recent = g.recentTextures[recentPlace()];
+                    if (const State::TextureSlot& recent = g.recentTextures[RecentTexture(fetch.d)];
                         (known = answers(recent)) != 0)
                         kept = recent;
             }
@@ -179,7 +168,7 @@ namespace vk::renderer::detail
                 vk::textures::Rebind(kept.id);
                 kept.epoch = epoch;
                 kept.resolveEpoch = g.resolveEpoch;
-                g.recentTextures[recentPlace()] = kept;
+                g.recentTextures[RecentTexture(fetch.d)] = kept;
                 g.textureSlotsBoundAgain++;
             }
             if (known)
@@ -205,7 +194,7 @@ namespace vk::renderer::detail
                 kept.plain = plain;
                 kept.named = vk::textures::NameOf(id);
                 kept.destinations = g.resolveDestinations;
-                g.recentTextures[recentPlace()] = kept;
+                g.recentTextures[RecentTexture(fetch.d)] = kept;
             };
 
             // Where no resolve has gone to the fetch's page there is no copy
@@ -764,14 +753,6 @@ namespace vk::renderer::detail
 
 void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall& call, bool& full)
 {
-#ifdef MW3_PS4_BOOT
-    static ps4draw::Selection selection;
-    static const bool profileEnabled = env::Flag("MW3_DRAW_PROFILE");
-    ps4draw::Draw profile(profileEnabled && selection.Next(g.frames));
-#define MW3_DRAW_STAGE(stage) profile.Enter(ps4draw::stage)
-#else
-#define MW3_DRAW_STAGE(stage) ((void)0)
-#endif
     // The draw's set-up: its shaders, and the pass and targets that go with it.
     const auto setupFrom = Timing() ? std::chrono::steady_clock::now()
                                     : std::chrono::steady_clock::time_point{};
@@ -1115,7 +1096,6 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     }
 
     gpu::detail::SetCurrentDrawStage("Draw_EnsureTarget");
-    MW3_DRAW_STAGE(Targets);
     Target* colourTarget = EnsureTarget(colourKey, width, colourHeight, colour.Format());
     Target* depthTarget = EnsureTarget(depthKey, width, depthHeight, depthInfo.Format());
     if (!colourTarget || !depthTarget) return;
@@ -1142,7 +1122,6 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         }
     }
 
-    MW3_DRAW_STAGE(BeginFrame);
     if (!BeginFrame()) { Skip("no command buffer"); return; }
 
     // Both keys carry the surface's sample count, so the two agree unless a
@@ -1187,10 +1166,6 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // Before the constants, because the highest index in the run is what says how
     // much of the vertex buffer the fetch constants have to bring across.
     DrawPlace place;
-#ifdef MW3_PS4_BOOT
-    if (profileEnabled) gpu::detail::SetCurrentDrawStage("Draw_Indices");
-#endif
-    MW3_DRAW_STAGE(Indices);
     uint32_t lowestVertex = 0;
     uint32_t highestVertex = call.indexCount ? call.indexCount - 1 : 0;
     if (call.indexed)
@@ -1212,10 +1187,6 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
 
     // Written again for the shaders an object had the frame before, when
     // they stand in for this draw's (below).
-#ifdef MW3_PS4_BOOT
-    if (profileEnabled) gpu::detail::SetCurrentDrawStage("Draw_Constants");
-#endif
-    MW3_DRAW_STAGE(Constants);
     ConstantOffsets constants =
         [&] { Stopwatch watch(g.constantsNanoseconds);
               return WriteConstants(r, vertex->translation, pixel->translation,
@@ -1380,7 +1351,6 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     const uint32_t modeCntl = pipelineName.modeCntl;
     const bool noColour = pipelineName.noColour;
     gpu::detail::SetCurrentDrawStage("Draw_EnsurePipeline");
-    MW3_DRAW_STAGE(Pipeline);
     bool newPipeline = false;
     VkPipeline built = VK_NULL_HANDLE;
     // MW2_ASYNC_PIPELINES: a draw whose pipeline is not built yet is skipped
@@ -1597,14 +1567,9 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     std::memset(values, 0, recordWords * 4);
     uint32_t scaledSlots[2]{};
     gpu::detail::SetCurrentDrawStage("Draw_TexturesFor");
-    MW3_DRAW_STAGE(Textures);
     if (const uint32_t sampledAsSrgb = TexturesFor(fetches, vertex->translation, pixel->translation, values,
                                                    scaledSlots))
         NoteReadBack(*pixel, sampledAsSrgb);
-#ifdef MW3_PS4_BOOT
-    if (profileEnabled) gpu::detail::SetCurrentDrawStage("Draw_StateAndRecord");
-#endif
-    MW3_DRAW_STAGE(Record);
 
     VkViewport viewport{};
     ViewportOf(r, scissor, viewport);
@@ -2015,8 +1980,6 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
 // DrawInSlot draws it into that one: the half foreseen before it, or the one
 // the consumer drew where the reading began between the two
 // (State::Ahead::clearHalf).
-#undef MW3_DRAW_STAGE
-
 void vk::renderer::Foresee(const gpu::RegisterFile& r, const DrawCall& call)
 {
     using namespace detail;

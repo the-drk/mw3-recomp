@@ -327,6 +327,30 @@ overlap, pause/restart, bounded queues and reconnection.
 00.23 health lighting/rumble and 00.22 performance/memory settings are retained.
 These opt-in diagnostics are not a performance or radio-playback release.
 
+### 00.25 requested 00.19 baseline restoration plus health light
+
+Restore renderer_draw.cpp, renderer_arena.cpp, boot_main.cpp and audio_ps4.cpp
+byte-for-byte (Git content) to 12909a47, the 00.19 commit. Remove the later
+constant-reuse helper, detailed draw profiling, speaker probe/channel trace and
+their standalone tests/CI entries. Preserve the health source/palette/transition,
+mission fallback/disable switch, reconnect handling and rumble. Relative to
+00.19, runtime changes are confined to input_ps4.cpp, controller_effects.h,
+ps4_health_light.cpp and mission publication in kernel/files.cpp. No history
+rewrite; previous commits/packages/symbols remain available. Package version
+advances to 00.25, title stays COD MW3. Same cached kit/toolchain and two-job
+incremental build; this is source-baseline restoration, not binary identity
+with the original 00.19 package or a proven hardware FPS recovery.
+
+Both supplied 00.24 sessions log the channel table and successful MAIN open,
+but neither logs a speaker-probe open/result. The probe checks its marker only
+at audio initialization and silently returns if initial-user lookup fails.
+Consequently the missing beep does NOT establish PADSPK open/output failure.
+Further attempts with the same diagnostic are not useful without logging
+marker detection, user lookup and worker entry. Channel trace confirms names
+including voice/local/mission/critical/announcer, but no explicit radio name;
+these alone do not establish which voices are radio. Leave routing research
+separate from this requested gameplay rollback. No audio diversion is shipped.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

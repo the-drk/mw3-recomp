@@ -28,14 +28,8 @@ jobs:
           build-host/frame-rate-test
           clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/memory_policy_test.cpp -o build-host/memory-policy-test
           build-host/memory-policy-test
-          clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/draw_profile_test.cpp -o build-host/draw-profile-test
-          build-host/draw-profile-test
           clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/controller_effects_test.cpp -o build-host/controller-effects-test
           build-host/controller-effects-test
-          clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/pad_speaker_probe_test.cpp -o build-host/pad-speaker-probe-test
-          build-host/pad-speaker-probe-test
-          clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/constant_reuse_test.cpp -o build-host/constant-reuse-test
-          build-host/constant-reuse-test
           clang++ -O2 -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer -Iruntime tests/texture_volume_test.cpp runtime/gpu/texture.cpp -o build-host/texture-volume-test
           build-host/texture-volume-test
 

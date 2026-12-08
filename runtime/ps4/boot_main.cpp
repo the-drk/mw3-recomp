@@ -5,7 +5,6 @@
 #include "ps4/exit_ps4.h"
 #include "ps4/boot_progress.h"
 #include "ps4/memory_policy.h"
-#include "ps4/draw_profile.h"
 #include "ps4_kit.h"
 #include "stutters.h"
 #ifdef MW3_PS4_RENDER
@@ -105,16 +104,6 @@ namespace
                     (unsigned long long)pipelineUs, (unsigned long long)pipelineWaits);
                 ps4_boot_trace(progress);
                 unsigned top = 0, total = 0;
-                for (unsigned i = 0; i < ps4draw::Count; ++i)
-                {
-                    const auto ns = ps4draw::nanos[i].exchange(0, std::memory_order_relaxed);
-                    const auto count = ps4draw::samples[i].exchange(0, std::memory_order_relaxed);
-                    if (!count) continue;
-                    std::snprintf(progress, sizeof progress,
-                        "MW3 draw CPU sample: stage=%s ns=%llu visits=%llu (1/64 draws, not total CPU/GPU time)",
-                        ps4draw::names[i], (unsigned long long)ns, (unsigned long long)count);
-                    ps4_boot_trace(progress);
-                }
                 for (unsigned i = 0; i < stageCount; ++i)
                 {
                     total += samples[i];
@@ -156,9 +145,6 @@ int main()
     ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
     mkdir("/data/mw3-ps4/cache", 0777);
-    // Detailed per-draw clocks are diagnostic-only. Normal gameplay keeps
-    // the original coarse stage sampler without the extra per-draw stores.
-    setenv("MW3_DRAW_PROFILE", access("/data/mw3-ps4/enable-draw-profile", F_OK) == 0 ? "1" : "0", 1);
     char memoryOption[16];
     std::snprintf(memoryOption, sizeof memoryOption, "%u", ps4memory::kTextureBudgetMiB);
     setenv("MW2_TEXTURE_BUDGET_MB", memoryOption, 1);
