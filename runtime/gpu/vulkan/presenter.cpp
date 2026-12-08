@@ -100,6 +100,7 @@ namespace
         VkBuffer fpsBuffer = VK_NULL_HANDLE;
         VkDeviceMemory fpsMemory = VK_NULL_HANDLE;
         void* fpsMapped = nullptr;
+        uint64_t fpsStamp = 0; // generation of the panel last copied into fpsMapped
 #endif
     };
 
@@ -1323,9 +1324,15 @@ namespace
         if (!bgra && g.swapchainFormat != VK_FORMAT_R8G8B8A8_UNORM &&
                      g.swapchainFormat != VK_FORMAT_R8G8B8A8_SRGB) return;
         static ps4perf::Rate rate;
+        // The text only changes when the rate does (about once a second), so the
+        // panel is drawn into this copy then, and each frame's mapped buffer is
+        // refreshed by one copy when its generation is behind.
+        static uint8_t panel[width * height * 4];
+        static uint64_t generation = 0;
         const uint64_t now = uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());
-        if (rate.Sample(now, bootprogress::renderFrames.load(std::memory_order_relaxed)))
+        const bool sampled = rate.Sample(now, bootprogress::renderFrames.load(std::memory_order_relaxed));
+        if (sampled)
         {
             static unsigned reports = 0;
             if (++reports % 10 == 0)
@@ -1356,8 +1363,11 @@ namespace
                 frame.fpsBuffer = VK_NULL_HANDLE; frame.fpsMemory = VK_NULL_HANDLE;
                 return;
             }
+            frame.fpsStamp = 0;
         }
-        auto* pixels = static_cast<uint8_t*>(frame.fpsMapped);
+        if (sampled || generation == 0)
+        {
+        auto* pixels = panel;
         for (unsigned i = 0; i < width * height; ++i)
         { pixels[i * 4] = 14; pixels[i * 4 + 1] = 18; pixels[i * 4 + 2] = 14; pixels[i * 4 + 3] = 255; }
         // 3x5 bitmap glyphs, enlarged 3x. Opaque tiny panel, no font dependency.
@@ -1382,6 +1392,13 @@ namespace
                         auto* p = pixels + ((7 + y * 3 + dy) * width + left + x * 3 + dx) * 4;
                         p[0] = bgra ? 80 : 180; p[1] = 238; p[2] = bgra ? 180 : 80;
                     }
+        ++generation;
+        }
+        if (frame.fpsStamp != generation)
+        {
+            std::memcpy(frame.fpsMapped, panel, sizeof panel);
+            frame.fpsStamp = generation;
+        }
         vk::util::Barrier(frame.commands, image, VK_IMAGE_ASPECT_COLOR_BIT,
             VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
             VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT,

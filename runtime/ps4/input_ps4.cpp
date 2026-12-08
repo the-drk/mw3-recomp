@@ -11,7 +11,8 @@ namespace ps4input
     {
         std::mutex lock;
         int handle = -1;
-        bool initialized = false, connected = false, saidStart = false;
+        bool initialized = false, connected = false, saidStart = false, saidRumble = false;
+        uint8_t lastLarge = 0, lastSmall = 0; // motors as last sent; a new pad starts still
         std::chrono::steady_clock::time_point retry;
     }
 
@@ -47,11 +48,13 @@ namespace ps4input
         {
             LOGI("ps4 input: player 1 %s (read=%08X); OPTIONS=Start, touchpad=Back, cross=A", present ? "connected" : "disconnected", unsigned(result));
             connected = present;
+            lastLarge = lastSmall = 0;
         }
         if (result < 0)
         {
             scePadClose(handle);
             handle = -1;
+            lastLarge = lastSmall = 0;
             retry = now + std::chrono::seconds(1);
         }
         if (!present) return false;
@@ -74,5 +77,36 @@ namespace ps4input
     {
         Pad pad;
         return Poll(user, pad);
+    }
+
+    bool Rumble(uint32_t user, uint16_t left, uint16_t right)
+    {
+        if (user != 0) return false;
+        std::lock_guard guard(lock);
+        if (handle < 0 || !connected) return false;
+        // The left motor is the heavy one, as in XInput.
+        const uint8_t large = Motor(left), small = Motor(right);
+        if (large == lastLarge && small == lastSmall) return true;
+        OrbisPadVibeParam param{};
+        param.lgMotor = large;
+        param.smMotor = small;
+        const int result = scePadSetVibration(handle, &param);
+        if (result < 0)
+        {
+            if (!saidRumble)
+            {
+                LOGW("ps4 input: scePadSetVibration failed (%08X)", unsigned(result));
+                saidRumble = true;
+            }
+            return false;
+        }
+        lastLarge = large;
+        lastSmall = small;
+        if ((large || small) && !saidRumble)
+        {
+            LOGI("ps4 input: DualShock 4 rumble active (large=%u, small=%u)", unsigned(large), unsigned(small));
+            saidRumble = true;
+        }
+        return true;
     }
 }
