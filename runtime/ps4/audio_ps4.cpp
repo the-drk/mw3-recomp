@@ -6,6 +6,8 @@
 #include <array>
 #include <mutex>
 
+namespace ps4speaker { void StartDiagnostic(); }
+
 namespace ps4audio
 {
     namespace
@@ -94,6 +96,7 @@ namespace ps4audio
             sceAudioOutClose(handle);
             return false;
         }
+        ps4speaker::StartDiagnostic();
         return true;
     }
 

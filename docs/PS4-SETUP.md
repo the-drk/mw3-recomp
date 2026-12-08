@@ -47,6 +47,17 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.26 keeps 00.25's renderer/memory/health-light settings and adds a
+repaired, opt-in controller-speaker diagnostic. **Radio routing is not yet
+implemented.** Keep the empty `test-controller-speaker` file in
+`/data/mw3-ps4/` to request two quiet, short tones during startup (a two-second
+delay after player lookup). No new marker is required. The log now reports
+marker detection even when disabled, worker creation, UserService/player
+lookup, PADSPK open, volume, output, drain and close. Report controller/TV/
+neither and send both logs, even if nothing is heard. Do not sharply increase
+volume. Delete the marker and restart to disable. `trace-radio-channels` is
+still unused; all dialogue stays on normal audio. Keep the cache intact.
+
 Test build 00.25 returns to the 00.19 renderer, memory and main-audio baseline,
 while keeping the working health-based controller light and rumble. Later
 profiling/constant-table experiments and radio diagnostics are removed. The

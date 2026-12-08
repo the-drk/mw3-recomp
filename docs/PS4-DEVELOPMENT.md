@@ -351,6 +351,38 @@ including voice/local/mission/critical/announcer, but no explicit radio name;
 these alone do not establish which voices are radio. Leave routing research
 separate from this requested gameplay rollback. No audio diversion is shipped.
 
+### 00.26 controller-speaker prerequisite repair
+
+Keep 00.25 renderer, boot, texture/memory policy, input and health hook
+unchanged. Main output only gains a one-time diagnostic launcher after its
+worker starts. `speaker_probe.cpp` is an explicit PS4-only CMake source.
+Marker detection is always logged once; no worker without the existing
+`test-controller-speaker` marker. No channel trace or draw instrumentation.
+
+The old probe called GetInitialUser without initializing UserService, while
+MAIN normally succeeds as SYSTEM and skips that initialization. Input
+initializes UserService later. This is a plausible explanation for both silent
+00.24 sessions, not a confirmed hardware diagnosis. Initialize on the separate
+probe worker, log the result (already-initialized is acceptable), retry player
+lookup at most ten times, 250ms apart, then wait two seconds before opening
+PADSPK for a real player (not SYSTEM/INVALID). Never terminate UserService.
+Log every stage/error. Integer C-ABI alias avoids the incomplete SDK enum.
+Public reference: shadPS4 audioout.h/cpp (PadSpk=4, S16Mono=0, 48kHz/256).
+Emulator evidence does not establish physical hardware support/audibility.
+
+Two 256ms synthetic tones, 660/880Hz, separated by 256ms silence; peak PCM
+2000, half port volume, 10ms fades, final silence and null drain before close.
+No system volume changes or game PCM diversion. Finite worker, 256KiB stack;
+all AudioOut calls are off guest/input/MAIN threads. Open/output can still
+block in the platform API; the worker has no cancellation guarantee. Host
+ASan/UBSan tests cover signal bounds/fades/silence, initialization ordering,
+bounded user retries, open/volume/write failures, drain and cleanup.
+
+Actual radio-only routing remains blocked on a verified voice/alias-to-XMA
+association and timing/gain/pitch/lifetime handling plus hardware speaker
+confirmation. No full-mix or center-channel substitute, no MAIN suppression.
+00.26 is a prerequisite diagnostic, not completed radio playback.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the
