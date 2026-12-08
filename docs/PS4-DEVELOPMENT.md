@@ -287,6 +287,46 @@ EXE_DISCONNECTED entries; session/menu time and route differ, so this is NOT a
 matched performance gain. Heap live reaches 1188 MiB at the end; long-session
 memory stability remains open. 00.23 retains the 00.22 performance/memory policy.
 
+### 00.24 radio-routing discovery diagnostics (not implemented playback)
+
+Public shadPS4 `src/core/libraries/audio/audioout.h` identifies PadSpk=4,
+S16Mono=0, and its AudioOut implementation accepts 48kHz/256-sample blocks
+with an actual logged-in user. This is public ABI evidence, NOT confirmation
+of hardware output parameters or availability. No emulator implementation is
+copied. Source reference:
+https://github.com/shadps4-emu/shadPS4/blob/main/src/core/libraries/audio/audioout.h
+
+`test-controller-speaker` starts a separate finite diagnostic worker after
+normal output opens. It requests PADSPK for the initial user, sends a 256ms
+660Hz synthetic tone at <=1000/32768 PCM amplitude with 10ms fades, quarter
+port gain, then silence/drain/close. Errors stop the test; main output is not
+modified and the guest mixer never waits on this worker. No gain changes to
+the system/controller settings. The format/route and disconnect behaviour are
+still unverified on PS4. A successful open/write does not prove audibility or
+which physical output was used. Tone tests check bounds/endpoints/silence under
+ASan/UBSan. Disabled by default; no diagnostic worker without the marker.
+
+Campaign TU0 channel-definition loader `sub_8244DDD0` references
+`soundaliases/channels.def`. It stores up to 64 entries, 84 bytes each, at
+8425D850 (first 64 bytes name); count is at 8425EE58. Stores at 8244E0B0–128
+establish name/stride/count. An original-preserving PS4-only hook logs those
+bounded names after loading only with `trace-radio-channels` present, at most
+four loads per launch. It does not log PCM or dump assets. Runtime confirmation
+is needed before treating any name/index as a radio classifier.
+
+Further static evidence: `sub_8244A090` compares alias flags at +60; the
+17..22 PPC bit mask corresponds to entity-channel bits 9..14. This is not yet
+a voice-start/stop hook or a reliable mapping to an XAudio/XMA context. The
+existing XMA decoder can expose pre-mix PCM but lacks verified association
+with the originating alias, its timing, pitch, gain and voice lifetime. Do not
+tap all decoded PCM, infer radio from center-channel content, or suppress radio
+on MAIN without a working sink and fallback. Radio-only output remains blocked
+on that association, hardware sink confirmation and tests of voice reuse,
+overlap, pause/restart, bounded queues and reconnection.
+
+00.23 health lighting/rumble and 00.22 performance/memory settings are retained.
+These opt-in diagnostics are not a performance or radio-playback release.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

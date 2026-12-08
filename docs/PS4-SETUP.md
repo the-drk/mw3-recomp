@@ -47,6 +47,19 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.24 adds optional radio-audio research diagnostics, **not radio
+playback**. Normal audio is unchanged. To help test, create these empty files
+in `/data/mw3-ps4/` before launching:
+
+- `test-controller-speaker`: requests a very quiet, short test beep once per
+  launch. Report whether it comes from the controller, TV, or neither.
+- `trace-radio-channels`: logs the game's sound-channel names. Play a short
+  section containing radio dialogue and share the new logs.
+
+Remove both files and restart to disable the diagnostics. Do not turn your
+speaker volume up sharply if the beep is inaudible. Radio dialogue is still
+played normally through the main output.
+
 ## Before reporting a problem
 
 This is an early campaign alpha. Occasional frame drops remain; later missions
