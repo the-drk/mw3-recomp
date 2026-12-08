@@ -41,6 +41,12 @@ repeated constant-table preparation. It is a performance test, not a verified
 60 FPS fix. Leave `/data/mw3-ps4/cache/` intact. For a useful comparison, replay
 the same checkpoint and route as 00.19 and keep the new logs.
 
+Test build 00.23 uses player health for the controller light during gameplay:
+green at full health, yellow around half health, and red at critical health.
+Colours blend between those levels, reacting quickly to damage and more gently
+to healing. Without a fresh health reading, the mission colour returns. The
+same `disable-lightbar` file disables all game-controlled lighting.
+
 ## Before reporting a problem
 
 This is an early campaign alpha. Occasional frame drops remain; later missions

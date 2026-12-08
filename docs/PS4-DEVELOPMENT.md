@@ -250,6 +250,43 @@ Hardware performance/visual correctness and long-session memory stability are
 still unverified. Compare the same intro checkpoint/route against 00.19 with
 cache intact, profiling off, and fresh logs before claiming an improvement.
 
+### 00.23 health-driven DS4 lighting
+
+Campaign TU0 `sub_820E96C0` is the HUD health-fraction leaf: it reads current
+health at playerState +352 and maximum at +360, returns zero for missing
+health/max or pm_type 6, otherwise clamps current/max to [0,1]. Its four direct
+call sites are 820D05F0, 820E98B4, 820EBCE0 and 820EC06C. The injured/critical
+HUD paths compare that return with `hud_health_startpulse_injured` and
+`hud_health_startpulse_critical`, whose registered dvars are stored at
+82686A0C and 826869F4. 820D05C0 and 820EBF50 form cg as
+8253C1F8 + localClient * 387A0 and pass cg +15AF0 to the leaf.
+
+A PS4-only hook observes its original result only for local-client-zero
+playerState 82551CE8. It does not change guest registers/results or health and
+does not read guest memory on the controller thread. The existing weak generated
+function supports interception without regenerating private game inputs.
+One atomic 64-bit value publishes a monotonic timestamp and permille fraction.
+Unknown/stale (>1500 ms) health uses the mission fallback; mission observation
+clears the previous sample. This is bounded staleness, not a verified menu-state
+hook; a paused HUD which stops updating can fall back to mission colour.
+
+Full health is RGB (0,52,0), 55% is yellow (64,52,0), and <=25% is red
+(64,0,0), interpolated continuously between anchors. These are authored
+thresholds, not changes to the game's critical/injured dvars. The existing
+20Hz pad path approaches damage colours by 16/channel per update (<=200 ms),
+recovery by 4 (<=800 ms); no flashing, readback, extra thread or draw profiling.
+Write caching, reconnect resend, failure backoff and disable-lightbar remain.
+Tests cover anchors, monotonicity, clamping, stale samples/time wrap, publication,
+mission reset and transition endpoints under ASan/UBSan. Runtime health source,
+death/restart and colour behaviour still require PS4 confirmation.
+
+The supplied 00.22 trace spans ~21.9 minutes: 131 ten-second flip windows average
+56.47 flips/s, with 2 below 40 (one is startup), compared with 47.21 across 231
+windows in the previous 00.20 trace. The new log includes intro then hijack and
+EXE_DISCONNECTED entries; session/menu time and route differ, so this is NOT a
+matched performance gain. Heap live reaches 1188 MiB at the end; long-session
+memory stability remains open. 00.23 retains the 00.22 performance/memory policy.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

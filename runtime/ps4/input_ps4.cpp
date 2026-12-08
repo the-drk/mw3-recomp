@@ -79,8 +79,11 @@ namespace ps4input
         if (!present) return false;
         if (LightEnabled() && now >= nextLight)
         {
-            const auto wanted = ps4effects::Unpack(ps4effects::target.load(std::memory_order_relaxed));
-            const auto next = lightKnown ? ps4effects::Step(light, wanted) : wanted;
+            const auto wanted = ps4effects::Desired(ps4effects::NowMs());
+            // Damage reaches critical red within 200ms at most; regeneration
+            // settles more gently (up to 800ms). No flashing or new thread.
+            const bool damage = wanted.r > light.r || wanted.g < light.g;
+            const auto next = lightKnown ? ps4effects::Approach(light, wanted, damage ? 16 : 4) : wanted;
             nextLight = now + std::chrono::milliseconds(50);
             if (!lightKnown || !(next == light))
             {
@@ -90,7 +93,7 @@ namespace ps4input
                 else nextLight = now + std::chrono::seconds(5);
                 if (!lightLogged)
                 {
-                    LOGI("ps4 input: mission lightbar %s (%08X)", status >= 0 ? "active" : "unavailable", unsigned(status));
+                    LOGI("ps4 input: health/mission lightbar %s (%08X)", status >= 0 ? "active" : "unavailable", unsigned(status));
                     lightLogged = true;
                 }
             }
