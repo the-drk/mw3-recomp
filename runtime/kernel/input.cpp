@@ -1113,6 +1113,10 @@ PPC_FUNC(__imp__XamInputGetCapabilities)
         caps->gamepad.thumbLX = caps->gamepad.thumbLY = uint16_t(0xFFFF);
         caps->gamepad.thumbRX = caps->gamepad.thumbRY = uint16_t(0xFFFF);
         caps->vibration.left = caps->vibration.right = uint16_t(0xFFFF);
+#ifdef MW3_PS4_BOOT
+        // Input only for now: do not advertise unsupported rumble.
+        caps->vibration.left = caps->vibration.right = uint16_t(0);
+#endif
         ctx.r3.u64 = X_ERROR_SUCCESS;
         return;
     }
@@ -1136,10 +1140,6 @@ PPC_FUNC(__imp__XamInputSetState)
         LOGI("rumble: controller %u at %.3f s motors %04X/%04X", user,
              std::chrono::duration<double>(std::chrono::steady_clock::now() - g_scriptStart).count(),
              unsigned(v->left), unsigned(v->right));
-#ifdef MW3_PS4_BOOT
-    ctx.r3.u64 = ps4input::Rumble(user, v->left, v->right) ? X_ERROR_SUCCESS : X_ERROR_DEVICE_NOT_CONNECTED;
-    return;
-#endif
 #ifdef MW2_ANDROID
     // The phone's vibrator, or a pad that has motors of its own: the app
     // decides which, and whether the player wanted either.

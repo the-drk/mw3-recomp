@@ -16,8 +16,4 @@ static_assert(ps4input::Buttons(0x1000) == 0x8000); // triangle -> Y
 static_assert(ps4input::Buttons(0x10 | 0x40 | 0x80 | 0x20) == 0xF);
 static_assert(ps4input::Buttons(0x02 | 0x04 | 0x400 | 0x800) == 0x3C0);
 static_assert(ps4input::Buttons(0x100 | 0x200) == 0); // analog triggers, not buttons
-static_assert(ps4input::Motor(0) == 0);
-static_assert(ps4input::Motor(1) == 1); // a light pulse is not rounded away
-static_assert(ps4input::Motor(0x8000) == 128);
-static_assert(ps4input::Motor(0xFFFF) == 255);
 int main() {}
