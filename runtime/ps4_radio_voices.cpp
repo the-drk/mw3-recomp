@@ -5,6 +5,7 @@
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
 #include "guest.h"
 #include "log.h"
+#include "ps4/reload_trace.h"
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -49,6 +50,29 @@ namespace
         return enabled;
     }
     std::array<std::atomic<unsigned>, 64> visits{};
+    bool ReloadEnabled()
+    {
+        static const bool enabled = [] {
+            const bool present = access("/data/mw3-ps4/trace-reload-voices", F_OK) == 0;
+            LOGI("reload voices v1: marker trace-reload-voices present=%u; real sound discovery, no speaker playback yet", present ? 1u : 0u);
+            return present;
+        }();
+        return enabled;
+    }
+    std::atomic<unsigned> reloadVisits{};
+    struct ReloadStart
+    {
+        bool active = false;
+        char alias[129]{};
+        uint32_t channel = 0;
+    };
+    thread_local ReloadStart reloadStart;
+    struct ReloadScope
+    {
+        ReloadStart previous;
+        ReloadScope() : previous(reloadStart) { reloadStart = {}; }
+        ~ReloadScope() { reloadStart = previous; }
+    };
 }
 
 GUEST_HOOK(82324A08)
@@ -56,7 +80,9 @@ GUEST_HOOK(82324A08)
     // Original reads startParams[0] as snd_alias*, then alias+60 flags.
     // It writes the allocated engine slot through r4 and creates/stores the
     // source voice in the table at 83D1ABD4 + 4*slot (see 82323578).
-    if (!Enabled()) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    const bool radio = Enabled(), reload = ReloadEnabled();
+    if (!radio && !reload) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    ReloadScope scope; // nested starts must not inherit an outer reload label
     const uint32_t params = ctx.r3.u32, outputSlot = ctx.r4.u32;
     if (!Range(params, 68) || !Range(outputSlot, 4))
     { GUEST_ORIG(82324A08)(ctx, base); return; }
@@ -71,18 +97,49 @@ GUEST_HOOK(82324A08)
     const bool candidate = std::strstr(channelName, "voice") ||
         std::strstr(channelName, "mission") || std::strstr(channelName, "critical") ||
         std::strstr(channelName, "announcer") || std::strcmp(channelName, "local") == 0;
-    const unsigned visit = candidate ? visits[channel].fetch_add(1, std::memory_order_relaxed) : 64;
-    if (visit >= 64) { GUEST_ORIG(82324A08)(ctx, base); return; }
     // Copy before original runs; no guest pointers escape this call.
     char aliasName[129]{};
     Text(Word(alias), aliasName, sizeof aliasName);
+    const bool reloadCandidate = reload && ps4reload::Candidate(aliasName);
+    const unsigned reloadVisit = reloadCandidate ? reloadVisits.fetch_add(1, std::memory_order_relaxed) : 96;
+    const unsigned visit = radio && candidate ? visits[channel].fetch_add(1, std::memory_order_relaxed) : 64;
+    if (visit >= 64 && reloadVisit >= 96) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    if (reloadVisit < 96)
+    {
+        reloadStart.active = true;
+        std::memcpy(reloadStart.alias, aliasName, sizeof aliasName);
+        reloadStart.channel = channel;
+        LOGI("reload voices v1: start sample=%u channel=%u/%s alias=%s flags=%08X params=%08X",
+            reloadVisit + 1, channel, channelName, aliasName, unsigned(flags), unsigned(params));
+    }
     const uint32_t pitch = Word(params + 40), volume = Word(params + 48);
     GUEST_ORIG(82324A08)(ctx, base);
     const uint32_t slot = Word(outputSlot);
     const uint32_t source = slot < 60 ? Word(0x83D1ABD4u + slot * 4) : 0;
-    LOGI("radio voices v1: channel=%u/%s sample=%u alias=%s aliasPtr=%08X slot=%d source=%08X pitchBits=%08X volumeBits=%08X return=%08X",
+    if (reloadVisit < 96)
+        LOGI("reload voices v1: completed alias=%s slot=%d source=%08X return=%08X; no audio diverted",
+            aliasName, int32_t(slot), unsigned(source), unsigned(ctx.r3.u32));
+    if (visit < 64) LOGI("radio voices v1: channel=%u/%s sample=%u alias=%s aliasPtr=%08X slot=%d source=%08X pitchBits=%08X volumeBits=%08X return=%08X",
         channel, channelName, visit + 1, aliasName, unsigned(alias), int32_t(slot),
         unsigned(source), unsigned(pitch), unsigned(volume), unsigned(ctx.r3.u32));
     if (visit == 63) LOGI("radio voices v1: channel=%u trace budget exhausted; restart for another section", channel);
+}
+
+GUEST_HOOK(82469548)
+{
+    // Called synchronously from the original start path. Copy scalar buffer
+    // fields while owned by that call; never retain a pointer or read PCM.
+    const bool observe = reloadStart.active;
+    const uint32_t source = ctx.r3.u32, buffer = ctx.r4.u32;
+    if (observe && Range(source, 80) && Range(buffer, 36))
+    {
+        LOGI("reload voices v1: submit alias=%s source=%08X xaudio=%08X flags=%08X bytes=%u data=%08X playBegin=%u playLength=%u loopBegin=%u loopLength=%u loopCount=%u context=%08X",
+            reloadStart.alias, unsigned(source), unsigned(Word(source + 76)),
+            unsigned(Word(buffer)), Word(buffer + 4), unsigned(Word(buffer + 8)),
+            Word(buffer + 12), Word(buffer + 16), Word(buffer + 20), Word(buffer + 24),
+            Word(buffer + 28), unsigned(Word(buffer + 32)));
+    }
+    GUEST_ORIG(82469548)(ctx, base);
+    if (observe) LOGI("reload voices v1: submit return=%08X", unsigned(ctx.r3.u32));
 }
 #endif

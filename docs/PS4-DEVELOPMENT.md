@@ -413,6 +413,26 @@ and therefore is not a performance benchmark. Need runtime evidence and
 further source-object/XMA mapping, voice generation/lifetime, effective gain,
 pitch and playback cursor before diverting any dialogue. No PCM export.
 
+### 00.28 reload-source/buffer discovery
+
+User requests frequent weapon-reload audio as a repeatable controller test.
+Real reload playback is not implemented by this diagnostic. With the separate
+`trace-reload-voices` marker, sample <=96 alias starts whose bounded names
+contain reload/magout/magin. These are discovery heuristics, not player-only
+classification. Preserve 00.25 renderer/memory/input/health settings and MAIN.
+
+Thread-local scoped association around 82324A08 labels synchronous calls to
+82469548. Nested starts save/clear/restore the label. 82469548 forwards the
+incoming source+76 interface and incoming r4 buffer to vtable offset 28
+(82324D90 submits here). Log the conventional 36-byte XAudio buffer scalar
+fields and source/interface pointer, never PCM; original call/register return
+is preserved. Buffer format/codec and relation to XMA contexts are still
+unverified, as is association for later asynchronous streaming submissions.
+No pointer escapes the hook; no decoded full-mix tap or synthesized reload
+substitute. This trace is needed before selecting real audio. ASan/UBSan host
+test covers candidate-name bounds/positive/negative examples, not guest ABI
+correctness or hardware playback. Enabled trace is not a performance benchmark.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

@@ -47,6 +47,15 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.28 adds reload-specific discovery to make the real-audio test
+repeatable. **It does not yet play reload audio on the DS4.** Put the supplied
+empty `trace-reload-voices` file in `/data/mw3-ps4/`, restart, then fire/reload
+several times in a quiet section. Send both logs and the weapon/mission name.
+Names containing reload/magout/magin are candidates, not proof of player
+ownership. At most 96 matching starts are recorded per launch. Keep the cache;
+remove `trace-radio-voices` to avoid unnecessary dialogue logging. Remove the
+reload marker and restart to disable. Normal game audio is unchanged.
+
 Test build 00.27 adds opt-in dialogue voice discovery, not radio playback.
 Extract the supplied marker ZIP and copy `trace-radio-voices` directly into
 `/data/mw3-ps4/`. Restart, load a section with radio dialogue, play a short

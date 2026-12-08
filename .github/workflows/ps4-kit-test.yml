@@ -32,6 +32,8 @@ jobs:
           build-host/controller-effects-test
           clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/speaker_probe_test.cpp -o build-host/speaker-probe-test
           build-host/speaker-probe-test
+          clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/reload_trace_test.cpp -o build-host/reload-trace-test
+          build-host/reload-trace-test
           clang++ -O2 -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer -Iruntime tests/texture_volume_test.cpp runtime/gpu/texture.cpp -o build-host/texture-volume-test
           build-host/texture-volume-test
 
