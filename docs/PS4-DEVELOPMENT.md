@@ -76,31 +76,6 @@ allocation reuse, missing-base clearing and failed-read reset. A synthetic
 microbenchmark results, not PS4 FPS or guaranteed gameplay gains. 00.17 remains
 an unverified hardware experiment; preserve 00.16 for comparison.
 
-### Rumble and overlay experiment (unreleased)
-
-DualShock 4 rumble: `XamInputGetCapabilities` again reports both motors and
-`XamInputSetState` drives `scePadSetVibration` for player one. XInput 16-bit
-motor speeds map to the pad's 8-bit range (`ps4input::Motor`, checked at
-compile time; any non-zero request stays at least 1). Unchanged values are not
-resent, and a reconnect or pad reopen starts with both motors at rest. Not yet
-compiled against the PS4 SDK or run on hardware: confirm `OrbisPadVibeParam`
-field names (`lgMotor`/`smMotor`) in the SDK headers, then check rumble on
-weapon fire and explosions, that it stops on pause, and look for
-`ps4 input: DualShock 4 rumble active` in `mw3-boot.log`.
-
-FPS panel: the text changes about once a second, so the 180x30 panel is drawn
-once per change and each swapchain frame's mapped buffer gets one copy when its
-generation is behind, instead of rewriting every pixel each frame. The gain is
-unmeasured; compare render FPS and presentation gaps against 00.17.
-
-Reviewed and not applied: batching the recorder's `seq_cst` publish (a
-lock-free change with an unmeasured benefit, and a possible wake delay for
-waiters); idle priority for the cache saver (its comment keeps normal priority
-on purpose, as it holds locks the consumer needs); defaulting
-`MW2_TEXTURE_THREADS=2`, `MW2_PARALLEL_PIPELINES` and `MW2_COMPILE_THREADS` on
-PS4 (untested on RADV; parallel creation has crashed Mali compilers). Try those
-one at a time against a warm baseline.
-
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

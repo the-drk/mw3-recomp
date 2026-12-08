@@ -29,16 +29,6 @@ namespace ps4input
             ((b & 0x8000) ? 0x4000 : 0) | ((b & 0x1000) ? 0x8000 : 0));
     }
 
-    // XInput motor speeds are 0..65535; the DualShock 4's are 0..255. Any
-    // non-zero request stays at least 1 so a light pulse is not dropped.
-    constexpr uint8_t Motor(uint16_t speed)
-    {
-        const uint32_t scaled = (uint32_t(speed) + 128u) >> 8;
-        return speed == 0 ? uint8_t(0) : uint8_t(scaled == 0 ? 1u : (scaled > 255u ? 255u : scaled));
-    }
-
     bool Poll(uint32_t user, Pad& pad);
     bool Connected(uint32_t user);
-    // Player one only; false when no pad is open. Repeated values are not resent.
-    bool Rumble(uint32_t user, uint16_t left, uint16_t right);
 }
