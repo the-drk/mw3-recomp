@@ -160,6 +160,37 @@ intro in one session for at least the original ~89 minutes, comparing memory
 profiles. Watch for arena exhaustion/visual omissions and extra upload stalls.
 This is an OOM mitigation, not a hardware-confirmed resolution of #3.
 
+### 00.20 CPU optimization setup
+
+The 00.19 hardware report confirms DS4 rumble and Harbor completion (Wet Work,
+then `sp_intro`). Its 29-minute trace has no OOM abort or VideoOut timeout;
+this is shorter than issue #3's original 89-minute failure. Live heap reaches
+1,339 MiB and a third overflow heap, so long-session stability remains open.
+Final logged render average is 58.9 FPS including menus/loading. Sustained
+45.1/45.9/48.3 flips/s windows around 480-501 s have little pipeline growth.
+A separate ~682 ms hitch coincides with ~670 ms additional pipeline creation.
+
+00.20 preserves memory settings and rumble. It computes the six-word recent
+texture hash lazily at most once per fetch lookup, instead of repeating it on
+cross-slot misses/rebinds. Cache keys, invalidation and upload timing do not
+change. No measured PS4 speedup is claimed for this small optimization.
+
+One draw in 64 is timed in sections: setup, target lookup, frame/pass setup,
+indices, constants/state preparation, pipeline/state preparation, texture
+binding, and state/record. The selected ordinal rotates by frame number.
+Early returns publish their active section. Unsampled draws make no profiler
+clock calls. Monitor reports nanoseconds and visits per section every five
+seconds; they are sampled wall durations, include stalls/preemption, and are
+NOT total CPU time or GPU time. Fixed-stride sampling can still be biased.
+The atomic stage labels now separate indices/constants from EnsureTarget;
+00.19's broad label could not identify expensive target allocation by itself.
+
+ASan/UBSan tests cover selection counts, disabled profiling and early returns.
+Hardware comparison should replay the same Harbor checkpoint with warm cache
+on 00.19/00.20, retaining logs and noting timestamps of visible drops. Watch
+profiler overhead as well as FPS; the goal is actionable attribution before
+larger changes. The CPU-only timings do not exclude a GPU bottleneck.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

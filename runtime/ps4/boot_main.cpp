@@ -5,6 +5,7 @@
 #include "ps4/exit_ps4.h"
 #include "ps4/boot_progress.h"
 #include "ps4/memory_policy.h"
+#include "ps4/draw_profile.h"
 #include "ps4_kit.h"
 #include "stutters.h"
 #ifdef MW3_PS4_RENDER
@@ -104,6 +105,16 @@ namespace
                     (unsigned long long)pipelineUs, (unsigned long long)pipelineWaits);
                 ps4_boot_trace(progress);
                 unsigned top = 0, total = 0;
+                for (unsigned i = 0; i < ps4draw::Count; ++i)
+                {
+                    const auto ns = ps4draw::nanos[i].exchange(0, std::memory_order_relaxed);
+                    const auto count = ps4draw::samples[i].exchange(0, std::memory_order_relaxed);
+                    if (!count) continue;
+                    std::snprintf(progress, sizeof progress,
+                        "MW3 draw CPU sample: stage=%s ns=%llu visits=%llu (1/64 draws, not total CPU/GPU time)",
+                        ps4draw::names[i], (unsigned long long)ns, (unsigned long long)count);
+                    ps4_boot_trace(progress);
+                }
                 for (unsigned i = 0; i < stageCount; ++i)
                 {
                     total += samples[i];
