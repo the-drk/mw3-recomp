@@ -1,9 +1,11 @@
 #include "input_ps4.h"
+#include "controller_effects.h"
 #include "../log.h"
 #include <orbis/Pad.h>
 #include <orbis/UserService.h>
 #include <chrono>
 #include <mutex>
+#include <unistd.h>
 
 namespace ps4input
 {
@@ -15,6 +17,16 @@ namespace ps4input
         uint8_t lastLarge = 0, lastSmall = 0; // motors as last sent; a new pad starts still
         bool motorsKnown = false;
         std::chrono::steady_clock::time_point retry;
+        std::chrono::steady_clock::time_point nextLight;
+        ps4effects::Color light = ps4effects::MissionColor("");
+        bool lightKnown = false, lightLogged = false;
+        // Checked once per launch. No per-frame file I/O; shell owns the LED
+        // when disabled. Settings file intentionally lives outside game data.
+        bool LightEnabled()
+        {
+            static const bool enabled = access("/data/mw3-ps4/disable-lightbar", F_OK) != 0;
+            return enabled;
+        }
     }
 
     bool Poll(uint32_t user, Pad& pad)
@@ -51,11 +63,13 @@ namespace ps4input
             connected = present;
             lastLarge = lastSmall = 0;
             motorsKnown = false;
+            lightKnown = false;
         }
         if (result < 0)
         {
             OrbisPadVibeParam stop{};
             scePadSetVibration(handle, &stop);
+            if (LightEnabled()) scePadResetLightBar(handle);
             scePadClose(handle);
             handle = -1;
             lastLarge = lastSmall = 0;
@@ -63,6 +77,24 @@ namespace ps4input
             retry = now + std::chrono::seconds(1);
         }
         if (!present) return false;
+        if (LightEnabled() && now >= nextLight)
+        {
+            const auto wanted = ps4effects::Unpack(ps4effects::target.load(std::memory_order_relaxed));
+            const auto next = lightKnown ? ps4effects::Step(light, wanted) : wanted;
+            nextLight = now + std::chrono::milliseconds(50);
+            if (!lightKnown || !(next == light))
+            {
+                OrbisPadColor color{next.r, next.g, next.b, 0};
+                const int status = scePadSetLightBar(handle, &color);
+                if (status >= 0) { light = next; lightKnown = true; }
+                else nextLight = now + std::chrono::seconds(5);
+                if (!lightLogged)
+                {
+                    LOGI("ps4 input: mission lightbar %s (%08X)", status >= 0 ? "active" : "unavailable", unsigned(status));
+                    lightLogged = true;
+                }
+            }
+        }
         // Reconnection must establish a stopped state even if the cached
         // requested values were already zero. Never revive an old pulse.
         if (!motorsKnown)

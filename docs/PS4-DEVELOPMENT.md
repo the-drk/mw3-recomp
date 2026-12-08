@@ -191,6 +191,32 @@ on 00.19/00.20, retaining logs and noting timestamps of visible drops. Watch
 profiler overhead as well as FPS; the goal is actionable attribution before
 larger changes. The CPU-only timings do not exclude a GPU bottleneck.
 
+### 00.21 controller light experiment; radio routing blocked
+
+Mission-load observation publishes an atomic RGB target; player-one pad polls
+apply it through scePadSetLightBar, at most 20 updates/s while transitioning,
+with no GPU readback or additional threads. Dim authored palettes cover
+Manhattan (amber), Harbor (teal), intro (violet), Paris (green); unrecognised
+missions use blue. These are atmosphere choices, NOT sampled scene colours,
+damage detection or health indicators. Failed writes back off five seconds;
+reconnect resends the target. Rumble/memory policy/draw sampling are unchanged.
+
+Create `/data/mw3-ps4/disable-lightbar` and restart to leave the light under
+system control. Remove the file and restart to enable. Tests cover palette
+fallback, packing, monotonic transition endpoints and mission publication.
+Hardware confirmation of colour changes and reconnection remains pending.
+
+Radio-only controller audio is NOT implemented. `XAudioSubmitRenderDriverFrame`
+hands the host six already-mixed channels; the XAudio mixer is inside the
+recompiled guest. Center-channel extraction is not radio isolation and could
+include nearby dialogue/effects. Existing `T_SND_OpenStream` only remaps packed
+file records, not named voices or mixer buses. The installed OpenOrbis AudioOut
+header declares only MAIN, so speaker-port parameters are not verified either.
+Do not guess port constants or divert the full mix. Next prerequisite is a
+verified MW3 sound-alias/voice hook with radio classification, identification
+of its decoded PCM before mixing, and a separately tested speaker sink with
+bounded queues and main-output fallback. Until then all audio remains normal.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

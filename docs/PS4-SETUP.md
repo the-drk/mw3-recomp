@@ -28,7 +28,13 @@ PS4 home screen.
 | Touchpad click | Back |
 | Cross / Circle / Square / Triangle | A / B / X / Y |
 
-Other controls follow the game's controller layout. Rumble is disabled.
+Other controls follow the game's controller layout. The published alpha has
+rumble disabled; test builds 00.18 and later include DualShock 4 rumble.
+
+Test build 00.21 also experiments with dim, mission-themed controller lights.
+To disable these, create an empty file named `disable-lightbar` in
+`/data/mw3-ps4/` and restart the game. Remove it and restart to enable again.
+Radio dialogue through the controller speaker is not available yet.
 
 ## Before reporting a problem
 

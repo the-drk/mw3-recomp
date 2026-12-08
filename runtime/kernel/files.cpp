@@ -22,6 +22,9 @@
 #include "../movie_trace.h"
 #include "../title_pulse.h"
 #include "../ps4/boot_progress.h"
+#ifdef MW3_PS4_BOOT
+#include "../ps4/controller_effects.h"
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -544,6 +547,9 @@ namespace
         if (name == g_level) return;
         g_level = name;
         LOGI("level: %s", name.c_str());
+#ifdef MW3_PS4_BOOT
+        ps4effects::NoteMission(name);
+#endif
     }
 
     uint32_t OpenFileCommon(const char* operation, const std::string& guestPath,
