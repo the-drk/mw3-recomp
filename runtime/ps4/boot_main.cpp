@@ -4,6 +4,8 @@
 #include "ps4_kit_diag.h"
 #include "ps4/exit_ps4.h"
 #include "ps4/boot_progress.h"
+#include "ps4/memory_policy.h"
+#include "ps4_kit.h"
 #include "stutters.h"
 #ifdef MW3_PS4_RENDER
 #include "gpu/vulkan/renderer.h"
@@ -77,6 +79,16 @@ namespace
                     (unsigned long long)bootprogress::swaps.load(std::memory_order_relaxed),
                     (unsigned long long)bootprogress::vblanks.load(std::memory_order_relaxed));
                 ps4_boot_trace(progress);
+                // Reclaim empty overflow heaps and record live ownership. A
+                // texture budget alone cannot describe CPU/driver heap growth.
+                ps4_heap_trim();
+                char heap[256];
+                ps4rt_heap_report(heap, sizeof heap);
+                int overflow = 0;
+                const size_t used = ps4_heap_in_use_mib(&overflow);
+                std::snprintf(progress, sizeof progress,
+                    "MW3 memory: heap_live=%zu MiB overflow_heaps=%d; %s", used, overflow, heap);
+                ps4_boot_trace(progress);
 #ifdef MW3_PS4_RENDER
                 uint64_t pipelineUs = 0, pipelineWaits = 0;
                 vk::renderer::StoodForPipelines(pipelineUs, pipelineWaits);
@@ -133,6 +145,14 @@ int main()
     ps4_boot_trace(deadlines);
 #ifdef MW3_PS4_RENDER
     mkdir("/data/mw3-ps4/cache", 0777);
+    char memoryOption[16];
+    std::snprintf(memoryOption, sizeof memoryOption, "%u", ps4memory::kTextureBudgetMiB);
+    setenv("MW2_TEXTURE_BUDGET_MB", memoryOption, 1);
+    std::snprintf(memoryOption, sizeof memoryOption, "%u", ps4memory::kArenaMiB);
+    setenv("MW2_ARENA_MB", memoryOption, 1);
+    // Sample live allocation sites for long-session OOM diagnosis (~3.5 MiB
+    // profiler tables). The monitor emits a profile approximately every minute.
+    ps4_kit_set_heap_profiler(1);
     setenv("MW2_PIPELINE_CACHE", "/data/mw3-ps4/cache/pipeline.vkcache", 1);
     setenv("MW2_SHADER_CACHE", "/data/mw3-ps4/cache/shaders.bin", 1);
     // Finish the known pipeline set before guest play, rather than contend

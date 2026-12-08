@@ -78,6 +78,9 @@ void vk::textures::BeginUploads(uint32_t) {}
 #include <string>
 #include <thread>
 #include <unordered_map>
+#ifdef MW3_PS4_BOOT
+#include "ps4/memory_policy.h"
+#endif
 
 #include <vulkan/vulkan.h>
 #include "util.h"
@@ -2062,6 +2065,15 @@ namespace
     };
     Readers readers;
 
+    // Consumer only, after every batch reader has joined and staging finished.
+    void TrimIdleScratch()
+    {
+#ifdef MW3_PS4_BOOT
+        ps4memory::TrimScratch(DecodeScratch().bytes);
+        for (auto& scratch : readers.scratch) ps4memory::TrimScratch(scratch.bytes);
+#endif
+    }
+
     // The batch's jobs nobody has taken yet, one at a time. Called and left
     // with the lock held.
     void TakeJobs(std::unique_lock<std::mutex>& lock)
@@ -2162,6 +2174,10 @@ namespace
             for (Reread& job : batch) finish(job);
             for (size_t i = 0; i < batch.size(); ++i)
                 batch[i].data.bytes.swap(retained[i].bytes);
+            TrimIdleScratch();
+#ifdef MW3_PS4_BOOT
+            for (auto& data : retained) ps4memory::TrimScratch(data.bytes);
+#endif
             batch.clear();
         };
         for (const uint64_t id : ids)
@@ -2276,6 +2292,10 @@ namespace
         if (restaged)
             NoteEmptiness(*image, job.data, job.empty);
         job.data.bytes.swap(refreshScratch.bytes);
+#ifdef MW3_PS4_BOOT
+        ps4memory::TrimScratch(refreshScratch.bytes);
+#endif
+        TrimIdleScratch();
         if (!restaged) return;
         image->signature = now;
         g.refreshed++;
@@ -2328,8 +2348,8 @@ namespace
     // recorder thread has yet to make -- which is what lets its id, and its
     // entry in the bindless set, be given to another image. Then how often
     // the cache is looked over: once in this many frames, the images a slice
-    // a frame. A phone lets go sooner and looks more often.
-#if defined(MW2_ANDROID) || defined(__ANDROID__)
+    // a frame. Shared-memory consoles/phones let go sooner and look more often.
+#if defined(MW2_ANDROID) || defined(__ANDROID__) || defined(MW3_PS4_BOOT)
     constexpr uint64_t kUnusedFrames = 120;
     constexpr uint64_t kSweepFrames = 32;
 #else
@@ -2489,7 +2509,11 @@ void vk::textures::NewFrame()
     g.epoch++;
     if (!g.device) return;
     // Every half minute, what the cache holds and how much of it is in use.
-    if constexpr (diag::kOn)
+    if constexpr (diag::kOn
+#ifdef MW3_PS4_BOOT
+                  || true
+#endif
+    )
         if (g.frame % 1800 == 0)
         {
             uint64_t held = 0, recent = 0, recentBytes = 0;
@@ -2500,10 +2524,11 @@ void vk::textures::NewFrame()
                 if (g.frame - image.lastBound < kUnusedFrames) { recent++; recentBytes += image.bytes; }
             }
             const vk::imagememory::Totals memory = vk::imagememory::Held();
-            LOGI("textures: %llu held (%llu MB), %llu of them bound in the last 600 frames (%llu MB);"
+            LOGI("textures: %llu held (%llu MB), %llu of them bound in the last %llu frames (%llu MB);"
                  " %llu blocks of memory (%llu MB), %zu ids",
                  (unsigned long long)held, (unsigned long long)(g.liveBytes >> 20),
-                 (unsigned long long)recent, (unsigned long long)(recentBytes >> 20),
+                  (unsigned long long)recent, (unsigned long long)kUnusedFrames,
+                  (unsigned long long)(recentBytes >> 20),
                  (unsigned long long)memory.blocks, (unsigned long long)(memory.blockBytes >> 20),
                  g.images.size());
         }

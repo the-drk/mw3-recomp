@@ -130,6 +130,36 @@ non-compilation costs and new-pipeline hitches remain. Zero VideoOut timeouts
 and zero dropped audio blocks were reported. Exact helicopter timestamps were
 not supplied; do not assign all low-rate windows to that sequence.
 
+### Issue #3 / 00.19 memory-pressure test
+
+00.15 failed after 5,334.6 seconds on a base PS4: `malloc(2097152)` failed
+in `gpu::ReadTexture` during refresh, then uncaught `std::bad_alloc` aborted
+the consumer. Logs show Manhattan -> Harbor -> `sp_intro`. The largest live
+owner/leak is not identified; this is distinct from the helicopter FPS report.
+
+00.19 sets the texture budget to 384 MiB (reported baseline: 1,024) and the
+upload arena to 256 MiB (baseline: 512), keeping the 512 MiB vertex shadow
+to avoid extra CPU copies. Budgets compete for shared physical memory. The
+texture budget is soft, not a total renderer cap. PS4 idle-image aging becomes
+120 frames with a 32-frame sweep instead of 600/64. Existing deferred resource
+destruction is unchanged; the Android emergency eviction pass is NOT enabled.
+
+Full-read/decode scratch buffers above 4 MiB are released after staging and
+reader join. Smaller allocations remain reusable. This bounds idle storage
+per buffer, not peak decode size. No texture content or draws are skipped.
+
+Every five seconds the monitor trims empty kit overflow heaps and logs live
+heap MiB/mapped overflow count. Sampled allocation profiling is enabled
+(~3.5 MiB tables), with reports approximately every minute. Texture/image
+block accounting is logged every 1,800 frames in PS4 release builds too.
+
+ASan/UBSan scratch-policy tests cover small-buffer reuse, oversized capacity
+after shrinking, the exact boundary, empty trim and non-byte element sizing.
+Hardware acceptance: reproduce Price/Soap, then test Manhattan -> Harbor ->
+intro in one session for at least the original ~89 minutes, comparing memory
+profiles. Watch for arena exhaustion/visual omissions and extra upload stalls.
+This is an OOM mitigation, not a hardware-confirmed resolution of #3.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the
