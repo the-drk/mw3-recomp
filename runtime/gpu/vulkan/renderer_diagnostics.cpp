@@ -283,6 +283,7 @@ namespace vk::renderer::detail
 
         // Submitted from here, so after what the recorder thread still holds.
         vk::record::Drain();
+        WaitSetupIdle();
         VkCommandBufferBeginInfo begin{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
         begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         vkBeginCommandBuffer(g.setup, &begin);

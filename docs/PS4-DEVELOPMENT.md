@@ -582,6 +582,16 @@ cache mitigation plus this default change, not an additional renderer change.
 README and cumulative release notes distinguish confirmed controller features
 from open memory/performance issues. See RELEASE-ALPHA-2.md for player changelog.
 
+### 00.35 reviewed render-target stall experiment
+
+Selectively ports `claude/render-stall-fix` at988b37fb, with Vulkan error handling
+retained for reset/submit failures. New-target clear no longer waits immediately
+under QueueMutex; pending setup work waits before reuse, including diagnostic
+dumps. Retains resource-retirement device waits and logs their cause/duration.
+No audio, memory policy, visual preset or baseline quality change. Reviewed the
+performance-plan and remastered-style branches; neither adds runtime algorithms
+or modern lighting. See PS4-BRANCH-REVIEW.md for evidence, scope and limitations.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

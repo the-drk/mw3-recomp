@@ -132,6 +132,7 @@ static void RollbackInitialise()
     {
         vkDestroyFence(g.device, g.setupFence, nullptr);
         g.setupFence = VK_NULL_HANDLE;
+        g.setupPending = false;
     }
     for (State::Slot& slot : g.slots)
     {
@@ -813,6 +814,7 @@ void vk::renderer::Shutdown()
     g.guestQueries = VK_NULL_HANDLE;
     g.descriptors = VK_NULL_HANDLE;
     g.setupFence = VK_NULL_HANDLE;
+    g.setupPending = false;
     g.setupCommands = VK_NULL_HANDLE;
     for (State::Slot& slot : g.slots) slot = State::Slot{};
     g.recording = false;

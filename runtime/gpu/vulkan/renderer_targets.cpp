@@ -648,7 +648,10 @@ namespace vk::renderer::detail
         if (found != g.targets.end())
         {
             // The surface grew. Rare enough to rebuild rather than plan for.
-            RetireBeforeDestroy();
+            LOGI("renderer: %s target grew from %ux%u to at least %ux%u (tile %u)",
+                key.depth ? "depth" : "colour", found->second.width, found->second.height,
+                width, height, key.baseTile);
+            RetireBeforeDestroy(key.depth ? "a depth target that grew" : "a colour target that grew");
             DestroyTarget(found->second);
             width = std::min(kLargestSide, std::max(width, found->second.width));
             height = std::min(kLargestSide, std::max(height, found->second.height));
@@ -1036,8 +1039,21 @@ namespace vk::renderer::detail
 
     // One-shot, on the set-up command buffer: a new target leaves UNDEFINED
     // and is cleared before any frame's render pass loads it.
+    void WaitSetupIdle()
+    {
+        if (!g.setupPending) return;
+        const auto from = std::chrono::steady_clock::now();
+        const VkResult result = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, UINT64_MAX);
+        vk::pipeline::Failed(result, "the set-up fence");
+        g.setupPending = false;
+        const double ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - from).count();
+        if (ms >= 20.0) LOGW("renderer: previous setup submission wait %.1f ms", ms);
+    }
+
     void ClearNewTarget(Target& target)
     {
+        WaitSetupIdle();
         VkCommandBufferBeginInfo begin{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
         begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         VkCommandBuffer cmd = g.setup;
@@ -1079,16 +1095,14 @@ namespace vk::renderer::detail
         VkSubmitInfo submit{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
         submit.commandBufferCount = 1;
         submit.pCommandBuffers = &cmd;
+        // Same graphics queue: the barriers above order the clear before later
+        // target use. Wait only before reusing setup, never while holding the
+        // queue mutex. Consecutive target clears can still need a fence wait.
         std::lock_guard lock(vk::pipeline::QueueMutex());
-        vkResetFences(g.device, 1, &g.setupFence);
-        vkQueueSubmit(g.queue, 1, &submit, g.setupFence);
-        VkResult res = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, 2000000000ull);
-        if (res == VK_TIMEOUT)
-        {
-            LOGW("renderer: waiting for the set-up fence took >2 seconds; continuing wait...");
-            res = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, UINT64_MAX);
-        }
-        vk::pipeline::Failed(res, "the set-up fence");
+        if (vk::pipeline::Failed(vkResetFences(g.device, 1, &g.setupFence), "reset setup fence")) return;
+        const VkResult result = vkQueueSubmit(g.queue, 1, &submit, g.setupFence);
+        vk::pipeline::Failed(result, "submit new target clear");
+        g.setupPending = result == VK_SUCCESS;
     }
 }
 

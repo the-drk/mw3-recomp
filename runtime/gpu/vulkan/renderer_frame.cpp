@@ -221,8 +221,9 @@ namespace vk::renderer::detail
     // buffer is finished and waited for first, and a fresh one is begun if the
     // caller was in the middle of recording. Commands the recorder thread has
     // not made yet name it too, so it is waited for as well.
-    void RetireBeforeDestroy()
+    void RetireBeforeDestroy(const char* why)
     {
+        const auto from = std::chrono::steady_clock::now();
         const bool wasRecording = g.recording;
         if (wasRecording) Submit(true);
         vk::record::Drain();
@@ -230,6 +231,9 @@ namespace vk::renderer::detail
         vkDeviceWaitIdle(g.device);
         for (State::Slot& slot : g.slots) slot.inFlight = false;
         if (wasRecording) BeginFrame();
+        const double ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - from).count();
+        if (ms >= 20.0) LOGW("renderer: stopped the GPU for %.1f ms to replace %s", ms, why);
     }
 
     bool BeginFrame()

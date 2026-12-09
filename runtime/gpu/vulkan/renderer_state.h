@@ -469,6 +469,7 @@ namespace vk::renderer::detail
         VkCommandPool setupCommands = VK_NULL_HANDLE;
         VkCommandBuffer setup = VK_NULL_HANDLE;
         VkFence setupFence = VK_NULL_HANDLE;
+        bool setupPending = false; // wait before reusing the setup command buffer
 
         // One host-visible buffer holding everything a draw reads that is not
         // a texture: constant snapshots, vertex data, index buffers.
@@ -1264,6 +1265,7 @@ namespace vk::renderer::detail
     void DestroyTarget(Target& target);
     // A new target leaves UNDEFINED and is cleared before a pass loads it.
     void ClearNewTarget(Target& target);
+    void WaitSetupIdle();
     // Opens a rendering instance over the two targets (closing the one open,
     // if it is another), with the barriers a render pass's dependencies were.
     void BeginRendering(Target& colour, const Target& depth, uint32_t width,
@@ -1348,7 +1350,7 @@ namespace vk::renderer::detail
     // waited for it first), or its fence says so.
     bool SubmissionFinished(uint32_t slot, uint64_t serial);
     // Destroying an image the GPU may still use.
-    void RetireBeforeDestroy();
+    void RetireBeforeDestroy(const char* why = "a resource");
     // Until the GPU has finished the submission a slot holds, if it holds one.
     bool WaitForSlot(State::Slot& slot, const char* what);
     void FinishFrame(VkImage present);

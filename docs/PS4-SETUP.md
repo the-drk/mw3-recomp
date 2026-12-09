@@ -22,6 +22,16 @@ PS4 home screen.
 
 ## Controls
 
+### 00.35 performance comparison build
+
+00.35 selectively ports the `claude/render-stall-fix` branch's deferred
+render-target clear waits and adds timing for setup waits and target/resolve
+replacement. Keep the Alpha 2 cache and all normal controller features. No new
+markers required. Replay the same checkpoint/route for at least5 minutes and
+send both logs, noting near-freezes separately from sustained FPS. Renderer
+quality settings are unchanged; this is not a confirmed fix until tested.
+See [branch review and visual feasibility](PS4-BRANCH-REVIEW.md).
+
 | PS4 | Game |
 |---|---|
 | OPTIONS | Start |
