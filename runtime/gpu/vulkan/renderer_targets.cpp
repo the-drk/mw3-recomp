@@ -648,7 +648,10 @@ namespace vk::renderer::detail
         if (found != g.targets.end())
         {
             // The surface grew. Rare enough to rebuild rather than plan for.
-            RetireBeforeDestroy();
+            LOGI("renderer: %s target grew from %ux%u to at least %ux%u (tile %u)",
+                 key.depth ? "depth" : "colour", found->second.width, found->second.height,
+                 width, height, key.baseTile);
+            RetireBeforeDestroy(key.depth ? "a depth target that grew" : "a colour target that grew");
             DestroyTarget(found->second);
             width = std::min(kLargestSide, std::max(width, found->second.width));
             height = std::min(kLargestSide, std::max(height, found->second.height));
@@ -1036,8 +1039,28 @@ namespace vk::renderer::detail
 
     // One-shot, on the set-up command buffer: a new target leaves UNDEFINED
     // and is cleared before any frame's render pass loads it.
+    void WaitSetupIdle()
+    {
+        if (!g.setupPending) return;
+        const auto from = std::chrono::steady_clock::now();
+        VkResult res = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, 2000000000ull);
+        if (res == VK_TIMEOUT)
+        {
+            LOGW("renderer: waiting for the set-up fence took >2 seconds; continuing wait...");
+            res = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, UINT64_MAX);
+        }
+        vk::pipeline::Failed(res, "the set-up fence");
+        g.setupPending = false;
+        const double ms = std::chrono::duration<double, std::milli>(
+                              std::chrono::steady_clock::now() - from).count();
+        if (ms >= 20.0) LOGW("renderer: the previous set-up submission was still running: waited %.1f ms", ms);
+    }
+
     void ClearNewTarget(Target& target)
     {
+        // The command buffer is reused: the last clear has to be over. Normally
+        // it is, a frame or more ago.
+        WaitSetupIdle();
         VkCommandBufferBeginInfo begin{ VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
         begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         VkCommandBuffer cmd = g.setup;
@@ -1079,16 +1102,17 @@ namespace vk::renderer::detail
         VkSubmitInfo submit{ VK_STRUCTURE_TYPE_SUBMIT_INFO };
         submit.commandBufferCount = 1;
         submit.pCommandBuffers = &cmd;
+        // Not waited for here. The queue runs in submission order, so the clear is
+        // done before any frame submitted after it -- every frame that can draw
+        // into this target. Waiting made each new target (and the level-load
+        // bursts of them) hold the consumer until the GPU had drained everything
+        // already queued, behind the queue mutex.
         std::lock_guard lock(vk::pipeline::QueueMutex());
         vkResetFences(g.device, 1, &g.setupFence);
-        vkQueueSubmit(g.queue, 1, &submit, g.setupFence);
-        VkResult res = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, 2000000000ull);
-        if (res == VK_TIMEOUT)
-        {
-            LOGW("renderer: waiting for the set-up fence took >2 seconds; continuing wait...");
-            res = vkWaitForFences(g.device, 1, &g.setupFence, VK_TRUE, UINT64_MAX);
-        }
-        vk::pipeline::Failed(res, "the set-up fence");
+        if (vkQueueSubmit(g.queue, 1, &submit, g.setupFence) == VK_SUCCESS)
+            g.setupPending = true;
+        else
+            LOGW("renderer: the clear of a new render target could not be submitted");
     }
 }
 

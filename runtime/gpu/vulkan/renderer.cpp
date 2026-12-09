@@ -133,6 +133,7 @@ static void RollbackInitialise()
         vkDestroyFence(g.device, g.setupFence, nullptr);
         g.setupFence = VK_NULL_HANDLE;
     }
+    g.setupPending = false;
     for (State::Slot& slot : g.slots)
     {
         if (slot.fence)
@@ -448,6 +449,7 @@ bool vk::renderer::Initialise()
         RollbackInitialise();
         return false;
     }
+    g.setupPending = false;
 
     // Constants, vertex data and indices all live in the arena, which is why
     // it carries every usage at once.
@@ -813,6 +815,7 @@ void vk::renderer::Shutdown()
     g.guestQueries = VK_NULL_HANDLE;
     g.descriptors = VK_NULL_HANDLE;
     g.setupFence = VK_NULL_HANDLE;
+    g.setupPending = false;
     g.setupCommands = VK_NULL_HANDLE;
     for (State::Slot& slot : g.slots) slot = State::Slot{};
     g.recording = false;

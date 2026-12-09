@@ -105,7 +105,13 @@ namespace vk::renderer::detail
         // Rare -- a resolve destination that has to grow -- and both a submitted
         // slot and the buffer being recorded may still name the image being
         // replaced.
-        if (into.image) RetireBeforeDestroy();
+        if (into.image)
+        {
+            LOGI("renderer: %s resolve destination %ux%u (x%u) replaced by %ux%u%s",
+                 depth ? "depth" : "colour", into.width, into.height, into.scale,
+                 width, height, exact ? " (exact)" : "");
+            RetireBeforeDestroy(depth ? "a depth resolve destination" : "a colour resolve destination");
+        }
         // The texture cache's set holds these views. Its own check -- the view
         // behind an id changed -- misses a replacement that gets the old handle
         // back, and an entry on the freed image is a texture read of unbacked
