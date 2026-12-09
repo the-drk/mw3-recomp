@@ -545,6 +545,31 @@ of a root-cause fix. Memory growth and long-session stability remain open.
 ASan/UBSan tests cover generalized names/exclusions, all rates, stereo averaging
 and >300 generation-safe reuse/claim/cancel cycles in addition to prior tests.
 
+### 00.33 PS4 pipeline-cache persistence contention
+
+00.32 hardware feedback confirms reload audio across tested weapons, but more
+frequent severe drops. New logs load a 77,470KB driver cache and repeatedly
+allocate ~80MB temporaries, opening/reclaiming a third 512MiB overflow heap.
+The common SaveCache holds c.lock across cache-size query, vector allocation,
+driver snapshot and ReplaceFile. Creation uses that same lock. Saver wakes
+every10s. At90.967s pipeline cumulative grows ~929ms and longest frame is959ms;
+at111.173s it grows ~903ms with921.5ms longest; at237.432s it grows1300ms with
+1321.7ms longest; at308.116s it grows1638ms with1666.7ms longest. This is strong
+contention evidence, not per-frame proof or evidence all stalls share a cause.
+
+PS4-only, unbudgeted cache path now has a separate writer mutex and minimum60s
+snapshot interval, allocates the snapshot outside c.lock, calls Vulkan under
+c.lock, then writes the immutable snapshot outside c.lock. VK_INCOMPLETE
+retains the last good file rather than publishing truncated data. Existing
+atomic replacement/header validation and final shutdown save remain; budgeted
+cache rotation and non-PS4 paths are untouched. Snapshot lock/total save times
+and creation-lock waits >=100ms are logged for hardware attribution. Driver
+snapshot itself can still stall creations; frequency reduced but not removed.
+No retained80MB staging buffer, cache deletion or allocator-policy change.
+Abrupt-exit driver-cache loss window grows to about60s; shader record save
+cadence remains10s. All audio/renderer quality settings, memory safeguards,
+heap profiler, FPS counter, controller effects and title remain unchanged.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

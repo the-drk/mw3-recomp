@@ -1527,6 +1527,55 @@ namespace
     constexpr auto kSayEvery = std::chrono::seconds(10);
     void SaveCache(bool last = false)
     {
+#if defined(MW3_PS4_BOOT)
+        // PS4 caches are ~80 MiB. The common saver holds c.lock across both
+        // allocation and ReplaceFile (including disk I/O), blocking draws
+        // which need a pipeline. Snapshot under that lock, write outside it.
+        // Keep the budgeted/closed-cache path unchanged for other policies.
+        if (!CacheBudget())
+        {
+            static std::mutex saving;
+            static auto attempted = std::chrono::steady_clock::now();
+            std::lock_guard writer(saving);
+            const auto start = std::chrono::steady_clock::now();
+            if (!last && start - attempted < std::chrono::seconds(60)) return;
+            attempted = start;
+            std::unique_lock cache(c.lock);
+            if (!g.cacheKept || !g.cache) return;
+            const char* path = CachePath();
+            if (!path) return;
+            const size_t size = CacheBytes(g.cache);
+            if (!size || size == g.cacheSavedBytes) return;
+            const std::string destination(path);
+            cache.unlock();
+            std::vector<uint8_t> data(size); // allocate without stalling pipeline creation
+            cache.lock();
+            size_t got = size;
+            const auto snapshotStart = std::chrono::steady_clock::now();
+            const VkResult result = vkGetPipelineCacheData(g.device, g.cache, &got, data.data());
+            PipelineCacheHeader header{};
+            header.vendorID = g.deviceProperties.vendorID;
+            header.deviceID = g.deviceProperties.deviceID;
+            header.driverVersion = g.deviceProperties.driverVersion;
+            std::memcpy(header.pipelineCacheUUID, g.deviceProperties.pipelineCacheUUID, VK_UUID_SIZE);
+            header.dataSize = got;
+            cache.unlock();
+            const auto snapshotEnd = std::chrono::steady_clock::now();
+            // Growth during allocation can give VK_INCOMPLETE: retain the
+            // previous valid file and retry next interval, never save a prefix.
+            if (result != VK_SUCCESS) return;
+            if (!ReplaceFile(destination.c_str(), &header, sizeof header, data.data(), got)) return;
+            cache.lock();
+            g.cacheSavedBytes = size;
+            cache.unlock();
+            const auto elapsedMs = [](auto duration) {
+                return (unsigned long long)std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
+            };
+            LOGI("pipeline: PS4 cache saved %zu KB; snapshot lock=%llu ms total=%llu ms; disk write outside creation lock",
+                got / 1024, elapsedMs(snapshotEnd - snapshotStart), elapsedMs(std::chrono::steady_clock::now() - start));
+            return;
+        }
+#endif
         std::unique_lock lock(c.lock);
         // A Mali under a driver older than r38 keeps it within the run only
         // (CreateCache).
@@ -1901,7 +1950,16 @@ int vk::pipeline::CreateGraphicsPipeline(const void* createInfo, void* pipeline,
     VkGraphicsPipelineCreateInfo info = *static_cast<const VkGraphicsPipelineCreateInfo*>(createInfo);
     VkPipeline* made = static_cast<VkPipeline*>(pipeline);
     if (fromCache) *fromCache = -1;
+#if defined(MW3_PS4_BOOT)
+    const auto lockStart = std::chrono::steady_clock::now();
+#endif
     CreationLock lock(c.lock);
+#if defined(MW3_PS4_BOOT)
+    const auto lockWaitMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - lockStart).count();
+    if (lockWaitMs >= 100)
+        LOGW("pipeline: PS4 creation lock wait=%llu ms", (unsigned long long)lockWaitMs);
+#endif
     // A library of state alone and a fast link compile nothing: every cache
     // would answer them, and none would have been of use.
     const bool compiles = info.stageCount || (info.flags & VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT);

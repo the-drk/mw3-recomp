@@ -47,6 +47,20 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.33 targets pipeline-cache save stalls while preserving the
+hardware-confirmed all-weapon reload playback from 00.32. Keep your existing
+cache and speaker marker; no new marker is required. PS4's unbudgeted Vulkan
+cache is snapshotted at most once per minute during play, instead of every
+10 seconds; allocation and disk writing no longer hold the pipeline-creation
+lock. A clean shutdown still saves. An abrupt exit may lose up to about a
+minute of newly compiled driver-cache entries (recorded shaders/pipelines
+continue to save on their existing schedule).
+
+Replay the same section for at least 5 minutes and send both logs. Report
+whether near-freezes are reduced, plus the usual sustained FPS. New logs show
+`PS4 cache saved` snapshot/total duration and creation-lock waits >=100ms.
+This targets evidenced cache contention, not every possible frame drop.
+
 Test build 00.32 expands the speaker experiment beyond AK-47 to player weapon
 reload aliases (`weap_*_plr` on reload2d/channel 24), excluding raise/lower,
 switch, pickup/drop, fire and melee names. NPC channel 23 remains excluded.
