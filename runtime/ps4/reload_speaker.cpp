@@ -74,9 +74,9 @@ namespace ps4reload
     }
     void StartSpeaker()
     {
-        const bool enabled = access("/data/mw3-ps4/test-reload-speaker", F_OK) == 0;
+        const bool enabled = access("/data/mw3-ps4/disable-reload-speaker", F_OK) != 0;
         playback.enabled.store(enabled);
-        LOGI("reload speaker v2: marker test-reload-speaker=%u; 96 generation-checked reusable slots", enabled ? 1u : 0u);
+        LOGI("reload speaker v3: enabled=%u (default on; disable-reload-speaker opts out); 96 generation-checked reusable slots", enabled ? 1u : 0u);
         if (enabled) LOGI("reload speaker v1: worker start=%u", platform::StartThread(Worker, nullptr, 256 * 1024, "mw3-reload-spk") ? 1u : 0u);
     }
 }

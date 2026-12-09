@@ -570,6 +570,18 @@ Abrupt-exit driver-cache loss window grows to about60s; shader record save
 cadence remains10s. All audio/renderer quality settings, memory safeguards,
 heap profiler, FPS counter, controller effects and title remain unchanged.
 
+### Alpha 2 / 00.34 public release
+
+User confirms reload-speaker playback across weapons in 00.32. Promote playback
+to default-on in 00.34; legacy test-reload-speaker marker no longer read.
+disable-reload-speaker opts out at startup; failure/queue/cancellation policies
+unchanged. Optional diagnostic tone test requires reload output disabled first,
+preventing simultaneous PADSPK probes. All three CI workflows passed for00.33;
+its hardware stutter improvement remains unverified. Alpha2 packages the same
+cache mitigation plus this default change, not an additional renderer change.
+README and cumulative release notes distinguish confirmed controller features
+from open memory/performance issues. See RELEASE-ALPHA-2.md for player changelog.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

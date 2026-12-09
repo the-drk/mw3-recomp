@@ -17,7 +17,7 @@
 4. Launch **COD MW3**.
 
 Updates replace earlier boot-test packages (title ID `MWBT00001`). Existing
-game files and saves are retained. Alpha 1 has no play timer; close through the
+game files and saves are retained. The alpha has no play timer; close through the
 PS4 home screen.
 
 ## Controls
@@ -28,8 +28,22 @@ PS4 home screen.
 | Touchpad click | Back |
 | Cross / Circle / Square / Triangle | A / B / X / Y |
 
-Other controls follow the game's controller layout. The published alpha has
-rumble disabled; test builds 00.18 and later include DualShock 4 rumble.
+Other controls follow the game's controller layout. Alpha 2 includes DualShock 4
+rumble, health-reactive lights, real reload-speaker audio and a render FPS counter.
+
+### Alpha 2 / 00.34: no enable markers required
+
+Reload audio is now enabled by default. You do **not** need the old empty
+`test-reload-speaker` file; it is ignored and may be removed. To opt out for
+troubleshooting, create `/data/mw3-ps4/disable-reload-speaker` and restart.
+Remove it and restart to restore reload audio. Normal TV/headphone audio remains
+unchanged. Speaker output failure disables the speaker until restart; automatic
+reconnection is not yet supported. Radio dialogue routing is not implemented.
+
+Remove `trace-reload-voices`, `trace-radio-voices` and `test-controller-speaker`
+unless intentionally collecting diagnostics. Keep existing caches when updating.
+The versioned test notes below describe historical builds, not current enable
+requirements. See [Alpha 2 release notes](RELEASE-ALPHA-2.md).
 
 Test build 00.21 also experiments with dim, mission-themed controller lights.
 To disable these, create an empty file named `disable-lightbar` in
