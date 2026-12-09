@@ -14,6 +14,7 @@
 #include "../log.h"
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
 #include "../ps4/reload_association.h"
+#include "../ps4/reload_playback.h"
 #endif
 #ifdef MW2_ANDROID
 #include "../android/android.h"
@@ -330,6 +331,10 @@ namespace
         void Release()
         {
             std::lock_guard<std::mutex> guard(lock);
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            ps4reload::playback.Cancel(reloadToken_);
+            reloadToken_ = frameToken_ = 0;
+#endif
             allocated.store(false, std::memory_order_release);
             std::memset(GuestPtr<uint8_t>(guestPtr), 0, kContextSize);
             remainingSubframes_ = 0;
@@ -349,6 +354,24 @@ namespace
             ContextData data; data.Load(contextPtr);
             const ContextData initial = data;
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            if (ps4reload::playback.enabled.load())
+            {
+                if (!ps4reload::playback.Valid(reloadToken_)) reloadToken_ = 0;
+                const uint32_t address = data.GetCurrentInputBufferAddress();
+                const uint32_t packets = data.GetCurrentInputBufferPacketCount();
+                if (data.IsCurrentInputBufferValid() && (address != reloadAddress_ || packets != reloadPackets_))
+                {
+                    ps4reload::playback.Cancel(reloadToken_);
+                    reloadToken_ = frameToken_ = 0;
+                }
+                if (!reloadToken_ && data.IsCurrentInputBufferValid() && data.input_buffer_read_offset == 32 &&
+                    !data.is_stereo && data.sample_rate == 2 && remainingSubframes_ == 0)
+                {
+                    reloadToken_ = ps4reload::playback.Claim(address, packets);
+                    reloadAddress_ = address; reloadPackets_ = packets;
+                    if (reloadToken_) LOGI("reload speaker v1: selected context=%u token=%u 44100Hz mono", id, reloadToken_);
+                }
+            }
             for (unsigned input = 0; input < 2; ++input)
                 if (data.IsInputBufferValid(input))
                     ps4reload::associations.Match(data.GetInputBufferAddress(input), data.GetInputBufferPacketCount(input),
@@ -429,6 +452,10 @@ namespace
     private:
         void ClearLocked(ContextData* data)
         {
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            ps4reload::playback.Cancel(reloadToken_);
+            reloadToken_ = frameToken_ = 0;
+#endif
             data->input_buffer_0_valid = 0;
             data->input_buffer_1_valid = 0;
             data->output_buffer_valid = 0;
@@ -491,6 +518,11 @@ namespace
             }
 
             const int8_t rawOffset = int8_t(totalSubframes - remainingSubframes_);
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            if (frameToken_ && !data->is_stereo && data->sample_rate == 2)
+                ps4reload::playback.Push(frameToken_, rawFrame_.data() + kOutputBytesPerBlock * rawOffset,
+                    uint32_t(toWrite) * kOutputBytesPerBlock);
+#endif
             rb->Write(rawFrame_.data() + kOutputBytesPerBlock * rawOffset, uint32_t(toWrite) * kOutputBytesPerBlock);
 
             const int8_t headroom = (remainingSubframes_ - toWrite == 0) ? int8_t(data->output_buffer_padding) : 0;
@@ -795,6 +827,10 @@ namespace
             PreparePacket(info.currentFrameSize, paddingStart);
             if (PrepareDecoder(int(data->sample_rate), bool(data->is_stereo)) && DecodePacket())
             {
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+                frameToken_ = data->GetCurrentInputBufferAddress() == reloadAddress_ &&
+                    data->GetCurrentInputBufferPacketCount() == reloadPackets_ ? reloadToken_ : 0;
+#endif
                 framesDecoded++;
                 ConvertFrame(bool(data->is_stereo));
                 remainingSubframes_ = uint8_t(4 << data->is_stereo);
@@ -844,6 +880,10 @@ namespace
         }
 
         AVPacket* packet_ = nullptr;
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+        unsigned reloadToken_ = 0, frameToken_ = 0;
+        uint32_t reloadAddress_ = 0, reloadPackets_ = 0;
+#endif
         const AVCodec* codec_ = nullptr;
         AVCodecContext* av_ = nullptr;
         AVFrame* frame_ = nullptr;

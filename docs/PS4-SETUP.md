@@ -47,6 +47,17 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.31 adds the first opt-in **real AK-47 reload speaker** experiment.
+Place the empty `test-reload-speaker` marker in `/data/mw3-ps4/` and restart.
+Keep TV audio on; reload 3–5 times and report whether the DS4 plays the actual
+magazine/chamber sounds, and whether timing/volume is acceptable. Send both
+logs. Remove `trace-reload-voices` and `trace-radio-voices` to avoid broad
+discovery logging. Startup tones are suppressed while this test is enabled.
+Output is deliberately quiet. At most 96 reload stages are selected per launch;
+restart to reset. Remove `test-reload-speaker` and restart to disable. Output
+errors disable the speaker test until restart; automatic reconnection is not
+implemented. Normal MAIN audio is never suppressed. This is not radio routing.
+
 Test build 00.30 follows the four captured AK-47 reload stages to XMA input
 contexts. Keep the same `trace-reload-voices` marker and reload 3–5 times.
 It records native buffer/creation scalars and exact input address/size matches

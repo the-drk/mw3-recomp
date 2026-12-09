@@ -478,6 +478,37 @@ nothing and decoder checks only an empty count. Host ASan/UBSan covers exact
 stage selection, malformed ranges, packet extent mismatch, one-shot reporting,
 aperture normalization and capacity saturation. Hardware evidence still needed.
 
+### 00.31 bounded real reload duplication experiment
+
+00.30 hardware logs repeatedly match all four channel24 AK47 stages to XMA
+input0 exact base/packet extent, readBits=32, 44100Hz mono; creation words
+corroborate rate 0xAC44 and one channel. Context IDs vary/reuse between stages.
+
+Separate test-reload-speaker marker launches PADSPK worker, overrides synthetic
+tone test. Fixed 96 immutable per-start tickets; new submission on any source,
+source destruction 82469368 or stop wrapper 82469648 invalidates that source's
+tickets. Failed submit cancels ticket. Exact decoder input match claims once,
+only at readBits32 with no pending frame, mono rate44100, <=500ms after submit;
+ambiguous same-input tickets fail closed. Context clear/release/input change
+invalidates selection. Per-decoded-frame token survives last-frame input-valid
+clearing so remaining subframes can drain, but source invalidation still wins.
+Copy BE PCM only as selected subframes enter normal output ring; do not alter
+MAIN or decoder results. Queue is 24 fixed <=512-sample chunks, producer and
+consumer use try-lock/drop (never wait for each other); <=80ms chunk age and
+<=1500ms ticket lifetime bound stale copies. Ticket records never reused.
+
+Worker rational zero-order hold resamples 44100->48000, PCM /8 and half-port
+gain; no system-volume changes. No dynamic PCM allocation. PADSPK opening
+retried <=10 times, output failure disables until restart. No auto reconnect.
+This is a raw pre-mix decoder duplication test, NOT final gain/pitch/cursor
+accurate routing. Game voice gain/pitch and cancellation within one hardware
+block may differ, decoded-ahead timing/overlap still require hardware checking.
+Captured aliases/channel are evidence of player reload names, not general
+player-ownership proof. Fixed selection/queue caps can deliberately omit audio.
+Tests cover BE conversion, cancellation, single claims, ambiguous matches,
+extent mismatch and queue saturation under ASan/UBSan. Renderer/memory/input
+remain untouched. No radio path enabled and no full-mix fallback to speaker.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

@@ -7,6 +7,7 @@
 #include "log.h"
 #include "ps4/reload_trace.h"
 #include "ps4/reload_association.h"
+#include "ps4/reload_playback.h"
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -84,7 +85,7 @@ GUEST_HOOK(82324A08)
     // Original reads startParams[0] as snd_alias*, then alias+60 flags.
     // It writes the allocated engine slot through r4 and creates/stores the
     // source voice in the table at 83D1ABD4 + 4*slot (see 82323578).
-    const bool radio = Enabled(), reload = ReloadEnabled();
+    const bool radio = Enabled(), reload = ReloadEnabled() || ps4reload::playback.enabled.load();
     if (!radio && !reload) { GUEST_ORIG(82324A08)(ctx, base); return; }
     ReloadScope scope; // nested starts must not inherit an outer reload label
     const uint32_t params = ctx.r3.u32, outputSlot = ctx.r4.u32;
@@ -154,6 +155,19 @@ GUEST_HOOK(82469548)
     // fields while owned by that call; never retain a pointer or read PCM.
     const bool observe = reloadStart.active;
     const uint32_t source = ctx.r3.u32, buffer = ctx.r4.u32;
+    unsigned playbackToken = 0;
+    if (ps4reload::playback.enabled.load())
+    {
+        // Every submission invalidates an earlier selection on this source,
+        // including gunfire, unlabelled starts and streaming submissions.
+        ps4reload::playback.Stop(source);
+        const unsigned stage = observe ? ps4reload::Stage(reloadStart.channel, reloadStart.alias) : 0;
+        if (stage && Range(buffer, 88))
+        {
+            playbackToken = ps4reload::playback.Begin(source, Word(buffer), Word(buffer + 4), stage);
+            LOGI("reload speaker v1: submitted stage=%u token=%u source=%08X", stage, playbackToken, unsigned(source));
+        }
+    }
     if (observe && Range(source, 80) && Range(buffer, 88))
     {
         // 82324CDC copies 88 bytes from loaded sound+4. Field names remain
@@ -171,7 +185,21 @@ GUEST_HOOK(82469548)
         }
     }
     GUEST_ORIG(82469548)(ctx, base);
+    if (int32_t(ctx.r3.u32) < 0) ps4reload::playback.Cancel(playbackToken);
     if (observe) LOGI("reload voices v1: submit return=%08X", unsigned(ctx.r3.u32));
+}
+
+GUEST_HOOK(82469368)
+{
+    if (ps4reload::playback.enabled.load()) ps4reload::playback.Stop(ctx.r3.u32);
+    GUEST_ORIG(82469368)(ctx, base);
+}
+
+GUEST_HOOK(82469648)
+{
+    // Stop/pause path: fail closed, do not resume copied audio automatically.
+    if (ps4reload::playback.enabled.load()) ps4reload::playback.Stop(ctx.r3.u32);
+    GUEST_ORIG(82469648)(ctx, base);
 }
 
 GUEST_HOOK(82470E78)

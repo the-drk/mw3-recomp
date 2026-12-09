@@ -1,4 +1,5 @@
 #include "speaker_probe.h"
+#include "reload_playback.h"
 #include "../log.h"
 #include "../platform.h"
 #include <orbis/AudioOut.h>
@@ -71,6 +72,8 @@ namespace ps4speaker
 
     void StartDiagnostic()
     {
+        ps4reload::StartSpeaker();
+        if (ps4reload::playback.enabled.load()) return; // never open two PADSPK probes
         errno = 0;
         const int marker = access("/data/mw3-ps4/test-controller-speaker", F_OK);
         const int error = marker < 0 ? errno : 0;
