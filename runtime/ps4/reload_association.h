@@ -2,6 +2,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <string_view>
 
 namespace ps4reload
 {
@@ -10,16 +11,17 @@ namespace ps4reload
     // for one previously observed by the decoder. Not a voice-lifetime tracker.
     inline unsigned Stage(unsigned channel, const char* name)
     {
-        if (channel != 24) return 0;
-        constexpr const char* names[] = {"weap_ak47_lift_plr", "weap_ak47_clipout_plr",
-            "weap_ak47_clipin_plr", "weap_ak47_chamber_plr"};
-        for (unsigned i = 0; i < 4; ++i)
-        {
-            unsigned j = 0;
-            while (names[i][j] && name[j] && names[i][j] == name[j]) ++j;
-            if (!names[i][j] && !name[j]) return i + 1;
-        }
-        return 0;
+        if (channel != 24) return 0; // reload2d, never NPC reload channel 23
+        const std::string_view sound(name);
+        if (!sound.starts_with("weap_") || !sound.ends_with("_plr") || sound.size() > 128) return 0;
+        // Weapon raise/switch also uses reload2d. Exclude explicitly instead
+        // of assuming every sound on this channel is a reload.
+        for (const auto excluded : {"raise", "lower", "switch", "pickup", "drop", "fire", "melee"})
+            if (sound.find(excluded) != std::string_view::npos) return 0;
+        if (sound.find("lift") != std::string_view::npos) return 1;
+        if (sound.find("clipout") != std::string_view::npos || sound.find("magout") != std::string_view::npos) return 2;
+        if (sound.find("clipin") != std::string_view::npos || sound.find("magin") != std::string_view::npos) return 3;
+        return 4; // other player reload stages, e.g. shell loading/bolt/chamber
     }
     struct Association
     {

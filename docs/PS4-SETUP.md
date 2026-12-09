@@ -47,6 +47,27 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.32 expands the speaker experiment beyond AK-47 to player weapon
+reload aliases (`weap_*_plr` on reload2d/channel 24), excluding raise/lower,
+switch, pickup/drop, fire and melee names. NPC channel 23 remains excluded.
+Mono/stereo XMA at 24/32/44.1/48 kHz is supported (stereo downmixed).
+The old 96-stage-per-launch cap is removed: slots are safely generation-checked
+and reused. Unrecognised alias conventions or sounds on other channels can
+still be omitted; every weapon has not yet been verified on hardware.
+
+Keep `test-reload-speaker` enabled; remove `trace-reload-voices` and
+`trace-radio-voices`, then restart. Test several weapon types, including MK14,
+pistol, SMG and a shotgun if available; also switch weapons without reloading
+to check no raise sound leaks through. Normal TV audio stays unchanged.
+
+00.32 also decouples playback from broad discovery tracing and reduces speaker
+worker clock/queue checks from per-sample to per-block/chunk. These remove
+avoidable overhead, not a proven fix for all freezes. Renderer/performance
+settings and heap safeguards/profiling remain unchanged. Compare the same
+mission section/cache with 00.31, send both logs and note whether freezes occur
+while reloading or also away from reloads. For an audio-path A/B, remove only
+`test-reload-speaker` and restart; restore it and restart to re-enable.
+
 Test build 00.31 adds the first opt-in **real AK-47 reload speaker** experiment.
 Place the empty `test-reload-speaker` marker in `/data/mw3-ps4/` and restart.
 Keep TV audio on; reload 3–5 times and report whether the DS4 plays the actual

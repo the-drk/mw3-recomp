@@ -365,11 +365,11 @@ namespace
                     reloadToken_ = frameToken_ = 0;
                 }
                 if (!reloadToken_ && data.IsCurrentInputBufferValid() && data.input_buffer_read_offset == 32 &&
-                    !data.is_stereo && data.sample_rate == 2 && remainingSubframes_ == 0)
+                    remainingSubframes_ == 0)
                 {
                     reloadToken_ = ps4reload::playback.Claim(address, packets);
                     reloadAddress_ = address; reloadPackets_ = packets;
-                    if (reloadToken_) LOGI("reload speaker v1: selected context=%u token=%u 44100Hz mono", id, reloadToken_);
+                    if (reloadToken_ && reloadToken_ <= 8) LOGI("reload speaker v2: selected context=%u token=%u rate=%d channels=%u", id, reloadToken_, kIdToSampleRate[data.sample_rate], data.is_stereo ? 2u : 1u);
                 }
             }
             for (unsigned input = 0; input < 2; ++input)
@@ -519,9 +519,9 @@ namespace
 
             const int8_t rawOffset = int8_t(totalSubframes - remainingSubframes_);
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
-            if (frameToken_ && !data->is_stereo && data->sample_rate == 2)
+            if (frameToken_)
                 ps4reload::playback.Push(frameToken_, rawFrame_.data() + kOutputBytesPerBlock * rawOffset,
-                    uint32_t(toWrite) * kOutputBytesPerBlock);
+                    uint32_t(toWrite) * kOutputBytesPerBlock, kIdToSampleRate[data->sample_rate], data->is_stereo ? 2u : 1u);
 #endif
             rb->Write(rawFrame_.data() + kOutputBytesPerBlock * rawOffset, uint32_t(toWrite) * kOutputBytesPerBlock);
 

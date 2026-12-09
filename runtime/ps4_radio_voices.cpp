@@ -85,8 +85,9 @@ GUEST_HOOK(82324A08)
     // Original reads startParams[0] as snd_alias*, then alias+60 flags.
     // It writes the allocated engine slot through r4 and creates/stores the
     // source voice in the table at 83D1ABD4 + 4*slot (see 82323578).
-    const bool radio = Enabled(), reload = ReloadEnabled() || ps4reload::playback.enabled.load();
-    if (!radio && !reload) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    const bool radio = Enabled(), reload = ReloadEnabled();
+    const bool playback = ps4reload::playback.enabled.load();
+    if (!radio && !reload && !playback) { GUEST_ORIG(82324A08)(ctx, base); return; }
     ReloadScope scope; // nested starts must not inherit an outer reload label
     const uint32_t params = ctx.r3.u32, outputSlot = ctx.r4.u32;
     if (reload && entryVisits.fetch_add(1, std::memory_order_relaxed) < 8)
@@ -106,6 +107,19 @@ GUEST_HOOK(82324A08)
     }
     const uint32_t flags = Word(alias + 60);
     const uint32_t channel = (flags >> 9) & 63;
+    // Playback-only fast path: no discovery counters, channel-name reads,
+    // descriptor dumps or completed-start logs. Never budget playback labels.
+    if (!radio && !reload)
+    {
+        if (channel == 24)
+        {
+            Text(Word(alias), reloadStart.alias, sizeof reloadStart.alias);
+            reloadStart.channel = channel;
+            reloadStart.active = ps4reload::Stage(channel, reloadStart.alias) != 0;
+        }
+        GUEST_ORIG(82324A08)(ctx, base);
+        return;
+    }
     char channelName[65]{};
     Text(0x8425D850u + channel * 84, channelName, sizeof channelName);
     // Dialogue candidates only, NOT a radio classifier. Separate per-channel
@@ -127,6 +141,12 @@ GUEST_HOOK(82324A08)
     const bool reloadCandidate = reload && ps4reload::WeaponCandidate(aliasName);
     const unsigned reloadVisit = reloadCandidate ? reloadVisits.fetch_add(1, std::memory_order_relaxed) : 96;
     const unsigned visit = radio && candidate ? visits[channel].fetch_add(1, std::memory_order_relaxed) : 64;
+    if (playback && ps4reload::Stage(channel, aliasName))
+    {
+        reloadStart.active = true;
+        std::memcpy(reloadStart.alias, aliasName, sizeof aliasName);
+        reloadStart.channel = channel;
+    }
     if (visit >= 64 && reloadVisit >= 96 && discovery >= 8 && exactVisit >= 96) { GUEST_ORIG(82324A08)(ctx, base); return; }
     if (reloadVisit < 96 || discovery < 8 || exactVisit < 96)
     {
@@ -165,10 +185,11 @@ GUEST_HOOK(82469548)
         if (stage && Range(buffer, 88))
         {
             playbackToken = ps4reload::playback.Begin(source, Word(buffer), Word(buffer + 4), stage);
-            LOGI("reload speaker v1: submitted stage=%u token=%u source=%08X", stage, playbackToken, unsigned(source));
+            if (playbackToken && playbackToken <= 8)
+                LOGI("reload speaker v2: submitted stage=%u token=%u source=%08X", stage, playbackToken, unsigned(source));
         }
     }
-    if (observe && Range(source, 80) && Range(buffer, 88))
+    if (observe && ReloadEnabled() && Range(source, 80) && Range(buffer, 88))
     {
         // 82324CDC copies 88 bytes from loaded sound+4. Field names remain
         // provisional except the observed address/size pair; no PCM read here.
@@ -186,7 +207,7 @@ GUEST_HOOK(82469548)
     }
     GUEST_ORIG(82469548)(ctx, base);
     if (int32_t(ctx.r3.u32) < 0) ps4reload::playback.Cancel(playbackToken);
-    if (observe) LOGI("reload voices v1: submit return=%08X", unsigned(ctx.r3.u32));
+    if (observe && ReloadEnabled()) LOGI("reload voices v1: submit return=%08X", unsigned(ctx.r3.u32));
 }
 
 GUEST_HOOK(82469368)
@@ -207,7 +228,7 @@ GUEST_HOOK(82470E78)
     // Source creation consumes/copies the first 56 bytes of its r4 descriptor.
     // Observe only inside a labelled sound start, before original consumes it.
     const uint32_t descriptor = ctx.r4.u32;
-    if (reloadStart.active && ps4reload::Stage(reloadStart.channel, reloadStart.alias) && Range(descriptor, 56))
+    if (ReloadEnabled() && reloadStart.active && ps4reload::Stage(reloadStart.channel, reloadStart.alias) && Range(descriptor, 56))
         LOGI("reload voices v3: creation alias=%s w00=%08X w04=%08X w08=%08X w0C=%08X w10=%08X w14=%08X w18=%08X w1C=%08X w20=%08X w24=%08X w28=%08X w2C=%08X w30=%08X w34=%08X",
             reloadStart.alias, Word(descriptor), Word(descriptor + 4), Word(descriptor + 8), Word(descriptor + 12),
             Word(descriptor + 16), Word(descriptor + 20), Word(descriptor + 24), Word(descriptor + 28),

@@ -23,7 +23,7 @@ namespace ps4reload
                 if (port >= 0) break;
                 usleep(250000);
             }
-            LOGI("reload speaker v1: PADSPK open=%08X; real AK47 reload only, MAIN unchanged", unsigned(port));
+            LOGI("reload speaker v2: PADSPK open=%08X; player weapon reloads, MAIN unchanged", unsigned(port));
             if (port < 0) return;
             int32_t volume = 16384;
             if (sceAudioOutSetVolume(port, 1, &volume) < 0) { sceAudioOutClose(port); return; }
@@ -36,20 +36,25 @@ namespace ps4reload
             {
                 alignas(16) std::array<int16_t, 256> out{};
                 bool nonzero = false;
+                const uint64_t now = NowMs();
+                bool valid = have && playback.Valid(chunk.token) && now - chunk.time <= 80;
+                bool empty = false;
                 for (unsigned i = 0; i < out.size(); ++i)
                 {
+                    if (empty) break;
                     if (!have || at >= chunk.samples)
                     {
                         have = playback.Pop(chunk); at = 0;
-                        if (!have) { phase = 0; previousToken = 0; continue; }
+                        if (!have) { phase = 0; previousToken = 0; empty = true; continue; }
                         if (previousToken != chunk.token) { phase = 0; previousToken = chunk.token; }
+                        valid = playback.Valid(chunk.token); // Pop already checked age using its newer clock
                     }
-                    if (!playback.Valid(chunk.token) || NowMs() - chunk.time > 80) { have = false; continue; }
-                    // Rational 44100 -> 48000 zero-order hold. Deliberately low
+                    if (!valid) { have = false; continue; }
+                    // Rational input rate -> 48000 zero-order hold. Deliberately low
                     // gain (1/8 PCM + half port gain), no system volume changes.
                     out[i] = chunk.pcm[at] / 8;
                     nonzero |= out[i] != 0;
-                    phase += 44100;
+                    phase += chunk.rate;
                     if (phase >= 48000) { phase -= 48000; ++at; }
                 }
                 const int result = sceAudioOutOutput(port, out.data());
@@ -71,7 +76,7 @@ namespace ps4reload
     {
         const bool enabled = access("/data/mw3-ps4/test-reload-speaker", F_OK) == 0;
         playback.enabled.store(enabled);
-        LOGI("reload speaker v1: marker test-reload-speaker=%u; maximum 96 stages per launch", enabled ? 1u : 0u);
+        LOGI("reload speaker v2: marker test-reload-speaker=%u; 96 generation-checked reusable slots", enabled ? 1u : 0u);
         if (enabled) LOGI("reload speaker v1: worker start=%u", platform::StartThread(Worker, nullptr, 256 * 1024, "mw3-reload-spk") ? 1u : 0u);
     }
 }

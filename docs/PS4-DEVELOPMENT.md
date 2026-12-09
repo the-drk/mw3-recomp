@@ -509,6 +509,42 @@ Tests cover BE conversion, cancellation, single claims, ambiguous matches,
 extent mismatch and queue saturation under ASan/UBSan. Renderer/memory/input
 remain untouched. No radio path enabled and no full-mix fallback to speaker.
 
+### 00.32 broader reload playback and reduced audio-hook overhead
+
+Hardware confirms real AK47 speaker playback in 00.31; logs also expose MK14
+lift/clipout/clipin on channel24 and NPC SMG reloads on channel23. Stage selection
+now accepts player `weap_*_plr` aliases on24 across weapons, with explicit
+raise/lower/switch/pickup/drop/fire/melee exclusions. Other matching names are
+treated as remaining reload stages; this is channel/name evidence, not an
+exhaustive semantic audit of every weapon alias. All four XMA rates supported;
+interleaved stereo BE S16 is averaged to mono before quiet speaker output.
+
+Replace immutable lifetime tickets with 96 reusable slots carrying monotonic
+32-bit generation tokens. A short metadata mutex protects all record accesses;
+Begin/Claim/Valid try-lock and fail closed. Stop/Cancel serialize invalidation.
+No PCM/hardware work or logging under metadata lock. Queue/metadata locks are
+not held in opposing order. Live slots cannot be overwritten before expiry;
+old queued chunks, decoder tokens and cancellation cannot refer to a reused
+generation. Token wrap fails closed. Producer remains bounded/drop-on-pressure.
+
+Playback-only start hooks read alias names only on channel24, without channel
+name lookup, discovery counters or native descriptor dumps. Trace markers are
+independent; playback labels are no longer exhausted by discovery budgets.
+Submitted/selected diagnostics limited to first eight tokens. Worker checks
+validity/age per block/chunk, not each sample; empty queue checked once per
+output block rather than 256 times. Cancellation latency remains <=one 256
+sample hardware block. No renderer, allocator policy, memory monitor, controller
+effects or MAIN audio modifications.
+
+Latest trace has gameplay longest frame644.6ms in window ending52.088s; shaders
+and pipelines are essentially unchanged in that window while new-texture time
+grows. One-minute heap profile output occurs later at60.695–60.809s, so it does
+not explain that freeze by itself. Cumulative counters cannot attribute an
+individual frame; audio overhead changes are mitigation candidates, not proof
+of a root-cause fix. Memory growth and long-session stability remain open.
+ASan/UBSan tests cover generalized names/exclusions, all rates, stereo averaging
+and >300 generation-safe reuse/claim/cancel cycles in addition to prior tests.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

@@ -22,6 +22,12 @@ int main()
     assert(ps4reload::Stage(24, "weap_ak47_clipin_plr") == 3);
     assert(ps4reload::Stage(42, "weap_ak47_clipin_plr") == 0);
     assert(ps4reload::Stage(24, "weap_ak47_fire_npc") == 0);
+    for (const auto* weapon : {"mk14", "m4", "usp", "mp5", "spas12", "rpg"})
+        assert(ps4reload::Stage(24, (std::string("weap_") + weapon + "_clipin_plr").c_str()) == 3);
+    assert(ps4reload::Stage(24, "weap_spas12_shell_plr") == 4);
+    for (const auto* excluded : {"weap_raise_plr", "weap_lower_plr", "weap_switch_plr", "weap_m4_fire_plr", "weap_reload_smg_clipin_npc"})
+        assert(!ps4reload::Stage(24, excluded));
+    assert(!ps4reload::Stage(23, "weap_m4_clipin_plr"));
     ps4reload::Associations associations;
     assert(!associations.Note(0, 2048, 1, 1));
     assert(!associations.Note(0xA0000800, 2049, 1, 1));
@@ -61,4 +67,38 @@ int main()
     while (playback.Pop(chunk)) ++popped;
     assert(popped == 24 && playback.drops.load() >= 6);
     playback.Cancel(queued);
+    // Reuse beyond the old lifetime cap; stale cancellation must never cancel
+    // a new generation occupying the same slot.
+    for (unsigned i = 0; i < 300; ++i)
+    {
+        const auto next = playback.Begin(4, 0xA45D1800, 16384, 2);
+        assert(next && playback.Valid(next));
+        playback.Cancel(token);
+        assert(playback.Valid(next));
+        assert(playback.Claim(0x045D1800, 8) == next);
+        for (unsigned rate : {24000u, 32000u, 44100u, 48000u})
+        {
+            playback.Push(next, pcm, sizeof pcm, rate, 2);
+            assert(playback.Pop(chunk) && chunk.rate == rate && chunk.samples == 1);
+            assert(chunk.pcm[0] == (0x1234 - 1) / 2);
+        }
+        playback.Cancel(next);
+    }
+    assert(!playback.Valid(token));
+    // An old queued generation is discarded even after its slot is reused.
+    ps4reload::Playback generations;
+    generations.ready.store(true);
+    const auto old = generations.Begin(7, 0xA45D1800, 16384, 1);
+    generations.Push(old, pcm, sizeof pcm);
+    generations.Cancel(old);
+    for (unsigned i = 0; i < 95; ++i)
+    {
+        const auto t = generations.Begin(7, 0xA45D1800, 16384, 1);
+        assert(t);
+        generations.Cancel(t);
+    }
+    const auto reused = generations.Begin(7, 0xA45D1800, 16384, 1);
+    assert(reused && reused != old && generations.Valid(reused));
+    generations.Cancel(old);
+    assert(generations.Valid(reused) && !generations.Pop(chunk));
 }
