@@ -433,6 +433,24 @@ substitute. This trace is needed before selecting real audio. ASan/UBSan host
 test covers candidate-name bounds/positive/negative examples, not guest ABI
 correctness or hardware playback. Enabled trace is not a performance benchmark.
 
+### 00.29 investigate empty AK-47 trace
+
+User's 00.28 logs load sp_warlord and confirm trace-reload-voices present=1,
+but contain zero matched starts/submissions. Weapon reported as AK-47. This
+does not prove the name filter alone is responsible: no entry/rejection
+counters existed. Guest stacks in the logs (85xxxxxx) are within the existing
+arithmetic guard, so do not broaden address reads speculatively.
+
+Add <=8 entry and <=8 rejection records, independent <=8 samples on each of
+64 channels, and a separate <=96 case-insensitive weapon candidate budget
+(reload/magout/magin/ak47/ak_47/mag_/bolt/clip). Synchronous source submissions
+for selected discovery samples carry the same scoped association. All paths
+delegate to original; no PCM read, routing, decoder or renderer change.
+Worst-case selected starts: 512 channel samples + 96 weapon matches (overlap
+reduces this), rather than unbounded whole-session logging. Host sanitizer
+tests cover uppercase names, AK-47 spellings, negatives and oversized names.
+Still requires hardware logs to verify alias interpretation and buffer mapping.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

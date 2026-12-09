@@ -47,6 +47,13 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.29 fixes blind spots in 00.28's reload discovery. Use the same
+`trace-reload-voices` marker, restart, and fire/reload the AK-47 3–5 times.
+It samples eight starts per channel independently of sound names, plus up to
+96 case-insensitive weapon/reload matches, and reports initial hook entries
+and address rejections. Send both logs. This is still discovery, **not DS4
+reload playback**; normal audio, renderer, health lighting and rumble are unchanged.
+
 Test build 00.28 adds reload-specific discovery to make the real-audio test
 repeatable. **It does not yet play reload audio on the DS4.** Put the supplied
 empty `trace-reload-voices` file in `/data/mw3-ps4/`, restart, then fire/reload

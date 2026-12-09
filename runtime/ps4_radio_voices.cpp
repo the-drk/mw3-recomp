@@ -54,12 +54,14 @@ namespace
     {
         static const bool enabled = [] {
             const bool present = access("/data/mw3-ps4/trace-reload-voices", F_OK) == 0;
-            LOGI("reload voices v1: marker trace-reload-voices present=%u; real sound discovery, no speaker playback yet", present ? 1u : 0u);
+            LOGI("reload voices v2: marker trace-reload-voices present=%u; bounded all-channel/AK47 discovery, no speaker playback yet", present ? 1u : 0u);
             return present;
         }();
         return enabled;
     }
     std::atomic<unsigned> reloadVisits{};
+    std::array<std::atomic<unsigned>, 64> discoveryVisits{};
+    std::atomic<unsigned> entryVisits{}, rejectedVisits{};
     struct ReloadStart
     {
         bool active = false;
@@ -84,10 +86,21 @@ GUEST_HOOK(82324A08)
     if (!radio && !reload) { GUEST_ORIG(82324A08)(ctx, base); return; }
     ReloadScope scope; // nested starts must not inherit an outer reload label
     const uint32_t params = ctx.r3.u32, outputSlot = ctx.r4.u32;
+    if (reload && entryVisits.fetch_add(1, std::memory_order_relaxed) < 8)
+        LOGI("reload voices v2: hook entry params=%08X outputSlot=%08X stack=%08X", unsigned(params), unsigned(outputSlot), unsigned(ctx.r1.u32));
     if (!Range(params, 68) || !Range(outputSlot, 4))
-    { GUEST_ORIG(82324A08)(ctx, base); return; }
+    {
+        if (reload && rejectedVisits.fetch_add(1, std::memory_order_relaxed) < 8)
+            LOGI("reload voices v2: rejected params/slot address; params=%08X outputSlot=%08X", unsigned(params), unsigned(outputSlot));
+        GUEST_ORIG(82324A08)(ctx, base); return;
+    }
     const uint32_t alias = Word(params);
-    if (!Range(alias, 112)) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    if (!Range(alias, 112))
+    {
+        if (reload && rejectedVisits.fetch_add(1, std::memory_order_relaxed) < 8)
+            LOGI("reload voices v2: rejected alias address=%08X params=%08X", unsigned(alias), unsigned(params));
+        GUEST_ORIG(82324A08)(ctx, base); return;
+    }
     const uint32_t flags = Word(alias + 60);
     const uint32_t channel = (flags >> 9) & 63;
     char channelName[65]{};
@@ -100,23 +113,29 @@ GUEST_HOOK(82324A08)
     // Copy before original runs; no guest pointers escape this call.
     char aliasName[129]{};
     Text(Word(alias), aliasName, sizeof aliasName);
-    const bool reloadCandidate = reload && ps4reload::Candidate(aliasName);
+    // Independent channel budgets expose names even if every heuristic fails.
+    // Weapon matches retain a separate budget so menu/ambience cannot use it.
+    const unsigned discovery = reload ? discoveryVisits[channel].fetch_add(1, std::memory_order_relaxed) : 8;
+    if (discovery < 8)
+        LOGI("reload voices v2: discovery channel=%u/%s sample=%u alias=%s aliasPtr=%08X namePtr=%08X flags=%08X",
+            channel, channelName, discovery + 1, aliasName, unsigned(alias), unsigned(Word(alias)), unsigned(flags));
+    const bool reloadCandidate = reload && ps4reload::WeaponCandidate(aliasName);
     const unsigned reloadVisit = reloadCandidate ? reloadVisits.fetch_add(1, std::memory_order_relaxed) : 96;
     const unsigned visit = radio && candidate ? visits[channel].fetch_add(1, std::memory_order_relaxed) : 64;
-    if (visit >= 64 && reloadVisit >= 96) { GUEST_ORIG(82324A08)(ctx, base); return; }
-    if (reloadVisit < 96)
+    if (visit >= 64 && reloadVisit >= 96 && discovery >= 8) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    if (reloadVisit < 96 || discovery < 8)
     {
         reloadStart.active = true;
         std::memcpy(reloadStart.alias, aliasName, sizeof aliasName);
         reloadStart.channel = channel;
-        LOGI("reload voices v1: start sample=%u channel=%u/%s alias=%s flags=%08X params=%08X",
-            reloadVisit + 1, channel, channelName, aliasName, unsigned(flags), unsigned(params));
+        LOGI("reload voices v2: start weaponMatch=%u channel=%u/%s alias=%s flags=%08X params=%08X",
+            reloadVisit < 96 ? 1u : 0u, channel, channelName, aliasName, unsigned(flags), unsigned(params));
     }
     const uint32_t pitch = Word(params + 40), volume = Word(params + 48);
     GUEST_ORIG(82324A08)(ctx, base);
     const uint32_t slot = Word(outputSlot);
     const uint32_t source = slot < 60 ? Word(0x83D1ABD4u + slot * 4) : 0;
-    if (reloadVisit < 96)
+    if (reloadVisit < 96 || discovery < 8)
         LOGI("reload voices v1: completed alias=%s slot=%d source=%08X return=%08X; no audio diverted",
             aliasName, int32_t(slot), unsigned(source), unsigned(ctx.r3.u32));
     if (visit < 64) LOGI("radio voices v1: channel=%u/%s sample=%u alias=%s aliasPtr=%08X slot=%d source=%08X pitchBits=%08X volumeBits=%08X return=%08X",
