@@ -47,6 +47,13 @@ Colours blend between those levels, reacting quickly to damage and more gently
 to healing. Without a fresh health reading, the mission colour returns. The
 same `disable-lightbar` file disables all game-controlled lighting.
 
+Test build 00.30 follows the four captured AK-47 reload stages to XMA input
+contexts. Keep the same `trace-reload-voices` marker and reload 3–5 times.
+It records native buffer/creation scalars and exact input address/size matches
+with decoder rate/channels. **Still no controller reload playback.** The four
+reload stages have a separate budget so NPC AK-47 gunfire cannot exhaust it.
+Send both logs; keep cache intact. MAIN audio and renderer/input are unchanged.
+
 Test build 00.29 fixes blind spots in 00.28's reload discovery. Use the same
 `trace-reload-voices` marker, restart, and fire/reload the AK-47 3–5 times.
 It samples eight starts per channel independently of sound names, plus up to

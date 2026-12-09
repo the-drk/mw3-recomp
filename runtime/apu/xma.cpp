@@ -12,6 +12,9 @@
 #include "../guest.h"
 #include "../diagnostics.h"
 #include "../log.h"
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+#include "../ps4/reload_association.h"
+#endif
 #ifdef MW2_ANDROID
 #include "../android/android.h"
 #endif
@@ -345,6 +348,17 @@ namespace
             uint8_t* contextPtr = GuestPtr<uint8_t>(guestPtr);
             ContextData data; data.Load(contextPtr);
             const ContextData initial = data;
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            for (unsigned input = 0; input < 2; ++input)
+                if (data.IsInputBufferValid(input))
+                    ps4reload::associations.Match(data.GetInputBufferAddress(input), data.GetInputBufferPacketCount(input),
+                        [&](const ps4reload::Association& r) {
+                            LOGI("reload voices v3: XMA exact-input match stage=%u source=%08X context=%u contextGuest=%08X input=%u physical=%08X packets=%u rate=%d channels=%u readBits=%u; discovery only, not lifetime proof",
+                                r.stage, unsigned(r.source), id, unsigned(guestPtr), input,
+                                unsigned(r.address), r.bytes / 2048, kIdToSampleRate[data.sample_rate],
+                                data.is_stereo ? 2u : 1u, data.input_buffer_read_offset);
+                        });
+#endif
             XMATRACE("context %u kicked: in0 %08X x%u%s in1 %08X x%u%s out %08X x%u blocks%s, offset %u",
                      id, data.input_buffer_0_ptr, data.input_buffer_0_packet_count,
                      data.input_buffer_0_valid ? " valid" : "", data.input_buffer_1_ptr,

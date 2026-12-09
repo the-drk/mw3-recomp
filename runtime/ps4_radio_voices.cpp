@@ -6,6 +6,7 @@
 #include "guest.h"
 #include "log.h"
 #include "ps4/reload_trace.h"
+#include "ps4/reload_association.h"
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -60,6 +61,7 @@ namespace
         return enabled;
     }
     std::atomic<unsigned> reloadVisits{};
+    std::atomic<unsigned> exactReloadVisits{};
     std::array<std::atomic<unsigned>, 64> discoveryVisits{};
     std::atomic<unsigned> entryVisits{}, rejectedVisits{};
     struct ReloadStart
@@ -119,11 +121,13 @@ GUEST_HOOK(82324A08)
     if (discovery < 8)
         LOGI("reload voices v2: discovery channel=%u/%s sample=%u alias=%s aliasPtr=%08X namePtr=%08X flags=%08X",
             channel, channelName, discovery + 1, aliasName, unsigned(alias), unsigned(Word(alias)), unsigned(flags));
+    const bool exactReload = reload && ps4reload::Stage(channel, aliasName) != 0;
+    const unsigned exactVisit = exactReload ? exactReloadVisits.fetch_add(1, std::memory_order_relaxed) : 96;
     const bool reloadCandidate = reload && ps4reload::WeaponCandidate(aliasName);
     const unsigned reloadVisit = reloadCandidate ? reloadVisits.fetch_add(1, std::memory_order_relaxed) : 96;
     const unsigned visit = radio && candidate ? visits[channel].fetch_add(1, std::memory_order_relaxed) : 64;
-    if (visit >= 64 && reloadVisit >= 96 && discovery >= 8) { GUEST_ORIG(82324A08)(ctx, base); return; }
-    if (reloadVisit < 96 || discovery < 8)
+    if (visit >= 64 && reloadVisit >= 96 && discovery >= 8 && exactVisit >= 96) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    if (reloadVisit < 96 || discovery < 8 || exactVisit < 96)
     {
         reloadStart.active = true;
         std::memcpy(reloadStart.alias, aliasName, sizeof aliasName);
@@ -135,7 +139,7 @@ GUEST_HOOK(82324A08)
     GUEST_ORIG(82324A08)(ctx, base);
     const uint32_t slot = Word(outputSlot);
     const uint32_t source = slot < 60 ? Word(0x83D1ABD4u + slot * 4) : 0;
-    if (reloadVisit < 96 || discovery < 8)
+    if (reloadVisit < 96 || discovery < 8 || exactVisit < 96)
         LOGI("reload voices v1: completed alias=%s slot=%d source=%08X return=%08X; no audio diverted",
             aliasName, int32_t(slot), unsigned(source), unsigned(ctx.r3.u32));
     if (visit < 64) LOGI("radio voices v1: channel=%u/%s sample=%u alias=%s aliasPtr=%08X slot=%d source=%08X pitchBits=%08X volumeBits=%08X return=%08X",
@@ -150,15 +154,37 @@ GUEST_HOOK(82469548)
     // fields while owned by that call; never retain a pointer or read PCM.
     const bool observe = reloadStart.active;
     const uint32_t source = ctx.r3.u32, buffer = ctx.r4.u32;
-    if (observe && Range(source, 80) && Range(buffer, 36))
+    if (observe && Range(source, 80) && Range(buffer, 88))
     {
-        LOGI("reload voices v1: submit alias=%s source=%08X xaudio=%08X flags=%08X bytes=%u data=%08X playBegin=%u playLength=%u loopBegin=%u loopLength=%u loopCount=%u context=%08X",
+        // 82324CDC copies 88 bytes from loaded sound+4. Field names remain
+        // provisional except the observed address/size pair; no PCM read here.
+        LOGI("reload voices v3: native submit alias=%s source=%08X xaudio=%08X w00=%08X w04=%08X w08=%08X w0C=%08X w10=%08X w14=%08X w18=%08X w1C=%08X w20=%08X",
             reloadStart.alias, unsigned(source), unsigned(Word(source + 76)),
             unsigned(Word(buffer)), Word(buffer + 4), unsigned(Word(buffer + 8)),
             Word(buffer + 12), Word(buffer + 16), Word(buffer + 20), Word(buffer + 24),
             Word(buffer + 28), unsigned(Word(buffer + 32)));
+        const unsigned stage = ps4reload::Stage(reloadStart.channel, reloadStart.alias);
+        if (stage)
+        {
+            const bool noted = ps4reload::associations.Note(Word(buffer), Word(buffer + 4), source, stage);
+            LOGI("reload voices v3: association stage=%u recorded=%u; address/size hypothesis only, no routing", stage, noted ? 1u : 0u);
+        }
     }
     GUEST_ORIG(82469548)(ctx, base);
     if (observe) LOGI("reload voices v1: submit return=%08X", unsigned(ctx.r3.u32));
+}
+
+GUEST_HOOK(82470E78)
+{
+    // Source creation consumes/copies the first 56 bytes of its r4 descriptor.
+    // Observe only inside a labelled sound start, before original consumes it.
+    const uint32_t descriptor = ctx.r4.u32;
+    if (reloadStart.active && ps4reload::Stage(reloadStart.channel, reloadStart.alias) && Range(descriptor, 56))
+        LOGI("reload voices v3: creation alias=%s w00=%08X w04=%08X w08=%08X w0C=%08X w10=%08X w14=%08X w18=%08X w1C=%08X w20=%08X w24=%08X w28=%08X w2C=%08X w30=%08X w34=%08X",
+            reloadStart.alias, Word(descriptor), Word(descriptor + 4), Word(descriptor + 8), Word(descriptor + 12),
+            Word(descriptor + 16), Word(descriptor + 20), Word(descriptor + 24), Word(descriptor + 28),
+            Word(descriptor + 32), Word(descriptor + 36), Word(descriptor + 40), Word(descriptor + 44),
+            Word(descriptor + 48), Word(descriptor + 52));
+    GUEST_ORIG(82470E78)(ctx, base);
 }
 #endif

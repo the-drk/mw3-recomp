@@ -451,6 +451,33 @@ reduces this), rather than unbounded whole-session logging. Host sanitizer
 tests cover uppercase names, AK-47 spellings, negatives and oversized names.
 Still requires hardware logs to verify alias interpretation and buffer mapping.
 
+### 00.30 native descriptor / XMA association discovery
+
+00.29 user logs identify reload2d channel 24 and exact aliases:
+weap_ak47_lift_plr, weap_ak47_clipout_plr, weap_ak47_clipin_plr,
+weap_ak47_chamber_plr. Generic weapon budget was exhausted by earlier AK47
+NPC/ambient/fire matches (weaponMatch=0 on reload samples); independent
+channel samples saved discovery. Add a separate <=96 exact-reload budget.
+
+Static evidence: 82324CDC copies 88 bytes from loaded sound+4 into the
+descriptor submitted at 82324D90. This is NOT the conventional 36-byte XAudio
+buffer. Trace raw native words, withdrawing old flags/data/play interpretations.
+82470E78 copies 56 bytes from its incoming descriptor, used during source
+creation; record these scalars for the four exact aliases only.
+
+Register provisional word0 input-address/word1 byte-count pairs before original
+submission in a fixed 96-record immutable publication table. Validate physical
+apertures, packet alignment/size (<=1 MiB) and bank wrap. XMA Work reports exact
+input base AND packet-count matches with context ID, rate/channels and read
+offset. No PCM capture or playback, no context selection or mutation. A match
+is discovery evidence, NOT ownership/lifetime proof: records can outlive a
+voice and audio input memory may be reused. No guest pointer retained for
+dereferencing. Records are never overwritten; release/acquire publishes fields,
+atomic reported flag bounds reports to one per record. Disabled trace records
+nothing and decoder checks only an empty count. Host ASan/UBSan covers exact
+stage selection, malformed ranges, packet extent mismatch, one-shot reporting,
+aperture normalization and capacity saturation. Hardware evidence still needed.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the
