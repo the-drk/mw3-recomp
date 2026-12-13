@@ -1669,6 +1669,18 @@ namespace vk::renderer::detail
     // comes from -- the total is small, the moment it is paid is the problem.
     void PrewarmFromCache()
     {
+#ifdef MW3_PS4_BOOT
+        // Experimental scaled shadows change shader translation and miss the
+        // proven scale-1 stage libraries. Rebuilding the entire recorded set
+        // synchronously can keep PS4 at a black boot screen for minutes.
+        // Compile only shaders actually requested by the game in this mode.
+        // Leave the approved normal-shadow prewarm path completely unchanged.
+        if (g.shadowScale > g.scale)
+        {
+            LOGW("renderer: PS4 enhanced shadows: skipping bulk startup shader/pipeline prewarm; first-use compilation may stutter");
+            return;
+        }
+#endif
         const char* path = ShaderCachePath();
         if (!path) return;
         std::FILE* file = std::fopen(path, "rb");

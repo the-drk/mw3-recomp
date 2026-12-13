@@ -247,6 +247,13 @@ int mw2::Run(int argc, char** argv)
     if (!visual.enabled) setenv("MW2_SHADOW_SCALE", "1", 1);
     else if (access("/data/mw3-ps4/enhanced-shadows", F_OK) == 0)
         setenv("MW2_SHADOW_SCALE", "2", 0);
+    if (env::Number("MW2_SHADOW_SCALE", 1) > 1)
+    {
+        // Isolate this experimental variant from the approved normal-shadow
+        // caches. Boot sets their original paths before .env is read.
+        setenv("MW2_PIPELINE_CACHE", "/data/mw3-ps4/cache/pipeline-shadow2.vkcache", 1);
+        setenv("MW2_SHADER_CACHE", "/data/mw3-ps4/cache/shaders-shadow2.bin", 1);
+    }
     setenv("MW2_TEXTURE_REPLACE", "/data/mw3-ps4/replace", 0);
     if (access("/data/mw3-ps4/capture-textures", F_OK) == 0)
         setenv("MW2_DUMP_TEXTURES", "/data/mw3-ps4/texture-capture", 0);

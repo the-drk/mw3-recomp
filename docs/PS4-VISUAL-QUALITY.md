@@ -2,6 +2,25 @@
 
 ## 00.37 — textures, shadows, display grade and player gunshot experiment
 
+### 00.38 shadow-startup correction
+
+Hardware logs confirm scale2, successful pipeline-cache load and renderer
+initialisation, followed by51+ seconds of shader compilation before game reads
+or swaps. PrewarmFromCache rebuilds every cached shader synchronously before its
+pipeline progress log; scale2 selects a different translation/library variant.
+No crash or allocation failure is recorded in the supplied55-second trace.
+
+00.38 bypasses bulk startup shader/pipeline prewarm **only for PS4 shadow scale
+greater than scene scale**, letting the normal demand-driven shader path load
+what the game actually uses. It does not cancel a single slow driver compile or
+guarantee hitch-free play: first-use compilation can stutter. Normal-shadow
+prewarm remains unchanged. Enhanced shadows now use separate
+`pipeline-shadow2.vkcache` and `shaders-shadow2.bin` files, leaving original
+cache files intact. No cache deletion required. Shadow texel cost and visual
+correctness still need hardware testing; this is a boot-path correction, not
+proof that2x shadows are affordable. Audio settings/gain are unchanged after
+user reported possible improvement with no distortion.
+
 00.36 logs requested4x/35% and entered sharpening with no failure warning.
 The effect is intrinsically subtle: no assets or scene lighting were replaced.
 Its37 post-startup reporting windows average54.6 flips/s (40.6–60), worst frame
