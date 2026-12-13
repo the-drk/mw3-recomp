@@ -8,8 +8,8 @@ int main()
 {
     const auto quality = ps4visual::Select(false, true);
     assert(quality.enabled);
-    assert(std::strcmp(quality.anisotropy, "4") == 0);
-    assert(std::strcmp(quality.sharpen, "35") == 0);
+    assert(std::strcmp(quality.anisotropy, "8") == 0);
+    assert(std::strcmp(quality.sharpen, "45") == 0);
     for (const auto baseline : { ps4visual::Select(true, true),
                                 ps4visual::Select(false, false),
                                 ps4visual::Select(true, false) })

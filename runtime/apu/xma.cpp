@@ -15,6 +15,7 @@
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
 #include "../ps4/reload_association.h"
 #include "../ps4/reload_playback.h"
+#include "../ps4/weapon_audio.h"
 #endif
 #ifdef MW2_ANDROID
 #include "../android/android.h"
@@ -334,6 +335,9 @@ namespace
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
             ps4reload::playback.Cancel(reloadToken_);
             reloadToken_ = frameToken_ = 0;
+            ps4weapon::shots.Cancel(shotToken_);
+            shotToken_ = 0;
+            punch_.Reset();
 #endif
             allocated.store(false, std::memory_order_release);
             std::memset(GuestPtr<uint8_t>(guestPtr), 0, kContextSize);
@@ -354,6 +358,25 @@ namespace
             ContextData data; data.Load(contextPtr);
             const ContextData initial = data;
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            if (ps4weapon::Enabled())
+            {
+                const uint32_t address = data.GetCurrentInputBufferAddress();
+                const uint32_t packets = data.GetCurrentInputBufferPacketCount();
+                if (!ps4weapon::shots.Valid(shotToken_) || address != shotAddress_ || packets != shotPackets_)
+                {
+                    ps4weapon::shots.Cancel(shotToken_);
+                    shotToken_ = 0;
+                    punch_.Reset();
+                }
+                if (!shotToken_ && data.IsCurrentInputBufferValid() && data.input_buffer_read_offset == 32 && remainingSubframes_ == 0)
+                {
+                    shotToken_ = ps4weapon::shots.Claim(address, packets);
+                    shotAddress_ = address; shotPackets_ = packets;
+                    static std::atomic<unsigned> reports{0};
+                    if (shotToken_ && reports.fetch_add(1, std::memory_order_relaxed) < 12)
+                        LOGI("weapon audio: decoder confirmed context=%u token=%u", id, shotToken_);
+                }
+            }
             if (ps4reload::playback.enabled.load())
             {
                 if (!ps4reload::playback.Valid(reloadToken_)) reloadToken_ = 0;
@@ -453,6 +476,9 @@ namespace
         void ClearLocked(ContextData* data)
         {
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+            ps4weapon::shots.Cancel(shotToken_);
+            shotToken_ = 0;
+            punch_.Reset();
             ps4reload::playback.Cancel(reloadToken_);
             reloadToken_ = frameToken_ = 0;
 #endif
@@ -703,7 +729,7 @@ namespace
         }
 
         // Planar float from FFmpeg to interleaved 16-bit big-endian PCM, saturated.
-        void ConvertFrame(bool stereo)
+        void ConvertFrame(bool stereo, bool enhance = false)
         {
             constexpr float scale = float((1 << 15) - 1);
             int16_t* out = reinterpret_cast<int16_t*>(rawFrame_.data());
@@ -715,7 +741,13 @@ namespace
             {
                 for (uint32_t c = 0; c < channels; c++)
                 {
-                    float v = std::clamp(in[c][i], -1.0f, 1.0f) * scale;
+                    float sample = in[c][i];
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+                    if (enhance) sample = punch_.Process(sample, c);
+#else
+                    (void)enhance;
+#endif
+                    float v = std::clamp(sample, -1.0f, 1.0f) * scale;
                     int16_t s = int16_t(v);
                     out[o++] = int16_t(__builtin_bswap16(uint16_t(s)));
                 }
@@ -832,7 +864,13 @@ namespace
                     data->GetCurrentInputBufferPacketCount() == reloadPackets_ ? reloadToken_ : 0;
 #endif
                 framesDecoded++;
-                ConvertFrame(bool(data->is_stereo));
+                bool enhance = false;
+#if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
+                enhance = ps4weapon::shots.Valid(shotToken_) &&
+                    data->GetCurrentInputBufferAddress() == shotAddress_ &&
+                    data->GetCurrentInputBufferPacketCount() == shotPackets_;
+#endif
+                ConvertFrame(bool(data->is_stereo), enhance);
                 remainingSubframes_ = uint8_t(4 << data->is_stereo);
                 loopFrameOutputLimit_ = isLoopEndFrame ? uint8_t((data->loop_subframe_end + 1) << data->is_stereo) : 0;
                 if (loopStartSkipPending_)
@@ -882,6 +920,9 @@ namespace
         AVPacket* packet_ = nullptr;
 #if defined(MW3_TITLE) && !defined(MW3_TITLE_MP) && defined(MW3_PS4_BOOT)
         unsigned reloadToken_ = 0, frameToken_ = 0;
+        unsigned shotToken_ = 0;
+        uint32_t shotAddress_ = 0, shotPackets_ = 0;
+        ps4weapon::Punch punch_;
         uint32_t reloadAddress_ = 0, reloadPackets_ = 0;
 #endif
         const AVCodec* codec_ = nullptr;

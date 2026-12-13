@@ -248,6 +248,7 @@ void vk::sharpen::Set(uint32_t percent)
 bool vk::sharpen::Record(const Draw& draw)
 {
     const uint32_t percent = Percent();
+    static const float grade = float(std::min<uint64_t>(env::Number("MW2_VISUAL_GRADE"), 100)) / 100.0f;
     std::lock_guard lock(g_lock);
     if (g.said != percent && (percent || g.device))
     {
@@ -260,6 +261,12 @@ bool vk::sharpen::Record(const Draw& draw)
     const VkImageView frame = ViewOf(g.frames, draw.frame, kFrameFormat);
     const VkImageView target = ViewOf(g.targets, draw.target, draw.targetFormat);
     if (!frame || !target) return false;
+    static bool confirmed = false;
+    if (!confirmed)
+    {
+        confirmed = true;
+        LOGI("sharpen: pipeline and views ready; recording presentation pass, grade %.0f%%", grade * 100.0f);
+    }
 
     const VkCommandBuffer commands = draw.commands;
     const VkDescriptorSet set = g.sets[draw.slot];
@@ -303,7 +310,7 @@ bool vk::sharpen::Record(const Draw& draw)
     const Push push{
         { float(place.offset.x), float(place.offset.y), 1.0f / float(place.extent.width),
           1.0f / float(place.extent.height) },
-        { float(percent) / 100.0f, 0, 0, 0 },
+        { float(percent) / 100.0f, grade, 0, 0 },
     };
     vkCmdPushConstants(commands, g.layout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof push, &push);
     vkCmdDraw(commands, 3, 1, 0, 0);

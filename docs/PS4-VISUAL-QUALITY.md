@@ -1,4 +1,85 @@
-# PS4 remastered-inspired clarity — 00.36
+# PS4 remastered-inspired visual experiments
+
+## 00.37 — textures, shadows, display grade and player gunshot experiment
+
+00.36 logs requested4x/35% and entered sharpening with no failure warning.
+The effect is intrinsically subtle: no assets or scene lighting were replaced.
+Its37 post-startup reporting windows average54.6 flips/s (40.6–60), worst frame
+637.1ms; heap_live ends1477MiB at379s. This differs in route/length from00.35,
+so is not proof of regression. EXE_DISCONNECTED is present in the game log;
+the trace continues afterward, not an observed allocation crash.
+
+00.37 retains00.35 scheduling/cache/memory safeguards and adds these separately
+testable controls. It is **not a completed remaster**:
+
+| Area | Implemented | Not claimed |
+|---|---|---|
+| Texture clarity |8x minimum anisotropy,45% RCAS; explicit PS4 replacement folder; bounded diagnostic capture; offline selected-colour2x resampling/detail tool | No curated pack or invented texture detail |
+| Shadows | Existing renderer2x shadow maps exposed by opt-in marker;4x texel work | Not enabled by default; not proven affordable or artifact-free |
+| Lighting appearance |20% display-space contrast/saturation grade in the same presentation pass; protected RCAS black/white divisions | Not new lights, SSAO, volumetrics, relighting or material response |
+| Shooting audio | Opt-in conservative presence/attack processing of strictly matched player-shot XMA PCM, peak knee, no added delay | Not replacement recordings; not proven all-weapon coverage |
+
+The grade affects HUD/text too. It is intentionally restrained, not a dramatic
+brightness/saturation filter. `MW2_VISUAL_GRADE=0` disables it. It currently shares
+the sharpening pass: `MW2_SHARPEN=0` bypasses both. A new log confirms successful
+pipeline/view creation before recording the presentation pass.
+
+### Markers (empty files under `/data/mw3-ps4/`, restart required)
+
+- `disable-remastered-style`: forces anisotropy1, sharpening0, grade0 and shadow
+  scale1. Does not disable separately installed replacements or weapon audio.
+- `enhanced-shadows`: requests shadow scale2 while visual mode is enabled.
+  Explicit `.env` MW2_SHADOW_SCALE wins. Remove marker and remove any explicit
+  override to return to1. Test alone first; retain caches.
+- `enhanced-weapon-audio`: enables experimental MAIN-only player gunshot DSP.
+  `disable-weapon-audio` overrides it. `MW2_WEAPON_AUDIO=1` also opts in. Weapon
+  classification requires `weap_*_plr` with `_fire_`/`_shot_`, excludes reload
+  channels23/24 and reload/dry-fire/melee/switch names. Ambiguous buffer matches,
+  recycled sources, stops and expired tickets fail closed. Logs must contain
+  both `selected player shot` and `decoder confirmed` before claiming activation.
+  No NPC/dialogue/music processing, system-volume changes or controller gunfire.
+- `capture-textures`: diagnostic only; writes up to64 flat texture keys and32MiB
+  raw RGBA payload per run under `texture-capture`. PNG overhead/list adds a
+  little disk usage; captures may stutter. Remove after one checkpoint run.
+  Existing captured files persist; repeated sessions can capture additional keys.
+
+### Actual texture enhancement workflow
+
+No asset pack is embedded. Copy the captured PNGs and textures.txt to PC for
+inspection; **select colour/albedo only**, never normal/specular/masks, HUD or
+fonts. Textures have content-key filenames, not material names, so automatic
+classification is unsafe. For an explicitly selected16–512px texture:
+
+```sh
+clang++ -std=c++20 tools/ps4/enhance-texture.cpp runtime/png.cpp -o enhance-texture
+./enhance-texture selected/0123456789abcdef.png output
+```
+
+The tool performs bounded-detail2x bilinear resampling, preserves interpolated
+alpha, retains the content key and refuses existing output. This is not an AI
+upscaler and does not create true detail absent from the source. Inspect at100%
+and in-game; use original PNGs as a backup. Install a few approved outputs into
+`/data/mw3-ps4/replace/` and restart. The renderer generates mip chains; decoded
+replacement retention on PS4 is now capped32MiB (GPU texture budgets unchanged).
+Start with only a handful: RGBA replacements cost more than block-compressed
+originals. A32MiB decoded cache is not a bound on all temporary/GPU allocations.
+Override MW2_TEXTURE_REPLACE to an empty directory to disable installed assets.
+
+### Verification and remaining gates
+
+Host ASan/UBSan tests cover profile selection, gunshot name exclusions, DSP
+finite/bounded output, channel independence and original reload lifetime tests.
+The offline tool is checked with a synthetic keyed PNG for2x dimensions,
+original preservation and overwrite refusal. Generated sharpening/grade SPIR-V
+is compile-checked against source. Hardware still must establish shadow quality,
+audio alias coverage, actual sound quality and same-route frame/memory costs.
+
+Send same-checkpoint screenshots and both logs for defaults, shadows alone and
+weapon audio alone. For the texture pack, send a small selected capture set
+(not game archives) so material suitability can be reviewed. Curated new assets
+and genuine modern lighting remain incomplete pending that material/input work.
+
+## 00.36 historical first clarity pass
 
 00.35 is the user-approved performance baseline. 00.36 is a first visual
 comparison build, not a remaster or a lighting overhaul. All 00.35 scheduling,

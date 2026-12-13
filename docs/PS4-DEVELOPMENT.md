@@ -603,6 +603,21 @@ No scheduling, memory, shadow, audio or controller code is changed. PS4 uses
 the existing Vulkan presenter sharpening path; activation and GPU cost require
 hardware logs/comparison. See PS4-VISUAL-QUALITY.md for honest scope and tests.
 
+### 00.37 separated visual/audio experiments
+
+00.36 hardware log enters sharpening without a failure warning, but user sees
+little visual difference. Preserve00.35 scheduling/cache safeguards. Increase
+profile to8x/45%, add optional restrained display grade (not scene relighting),
+guard RCAS divisions on black/white, expose existing2x shadow maps by opt-in.
+Default explicit PS4 replacement directory,32MiB decoded retention and bounded
+opt-in capture; offline selected-colour2x resampling tool, no supplied pack.
+Experimental opt-in player-shot DSP uses strict aliases plus generation-checked
+source/input matching, own tracker, source stop/failure invalidation and decoder
+clear/release reset. No whole-mix boost, speaker routing or replacement audio.
+Coverage and perceptual improvement unverified until hardware confirms matches.
+ASan/UBSan tests and texture-tool checks accompany the work; genuine lighting
+and curated assets remain open. See PS4-VISUAL-QUALITY.md for all controls.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

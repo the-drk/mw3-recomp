@@ -8,6 +8,7 @@
 #include "ps4/reload_trace.h"
 #include "ps4/reload_association.h"
 #include "ps4/reload_playback.h"
+#include "ps4/weapon_audio.h"
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -70,6 +71,7 @@ namespace
         bool active = false;
         char alias[129]{};
         uint32_t channel = 0;
+        bool shot = false;
     };
     thread_local ReloadStart reloadStart;
     struct ReloadScope
@@ -87,7 +89,8 @@ GUEST_HOOK(82324A08)
     // source voice in the table at 83D1ABD4 + 4*slot (see 82323578).
     const bool radio = Enabled(), reload = ReloadEnabled();
     const bool playback = ps4reload::playback.enabled.load();
-    if (!radio && !reload && !playback) { GUEST_ORIG(82324A08)(ctx, base); return; }
+    const bool weaponAudio = ps4weapon::Enabled();
+    if (!radio && !reload && !playback && !weaponAudio) { GUEST_ORIG(82324A08)(ctx, base); return; }
     ReloadScope scope; // nested starts must not inherit an outer reload label
     const uint32_t params = ctx.r3.u32, outputSlot = ctx.r4.u32;
     if (reload && entryVisits.fetch_add(1, std::memory_order_relaxed) < 8)
@@ -111,11 +114,12 @@ GUEST_HOOK(82324A08)
     // descriptor dumps or completed-start logs. Never budget playback labels.
     if (!radio && !reload)
     {
-        if (channel == 24)
+        if (channel == 24 || weaponAudio)
         {
             Text(Word(alias), reloadStart.alias, sizeof reloadStart.alias);
             reloadStart.channel = channel;
             reloadStart.active = ps4reload::Stage(channel, reloadStart.alias) != 0;
+            reloadStart.shot = weaponAudio && ps4weapon::Candidate(channel, reloadStart.alias);
         }
         GUEST_ORIG(82324A08)(ctx, base);
         return;
@@ -130,6 +134,7 @@ GUEST_HOOK(82324A08)
     // Copy before original runs; no guest pointers escape this call.
     char aliasName[129]{};
     Text(Word(alias), aliasName, sizeof aliasName);
+    reloadStart.shot = weaponAudio && ps4weapon::Candidate(channel, aliasName);
     // Independent channel budgets expose names even if every heuristic fails.
     // Weapon matches retain a separate budget so menu/ambience cannot use it.
     const unsigned discovery = reload ? discoveryVisits[channel].fetch_add(1, std::memory_order_relaxed) : 8;
@@ -176,6 +181,18 @@ GUEST_HOOK(82469548)
     const bool observe = reloadStart.active;
     const uint32_t source = ctx.r3.u32, buffer = ctx.r4.u32;
     unsigned playbackToken = 0;
+    unsigned shotToken = 0;
+    if (ps4weapon::Enabled())
+    {
+        ps4weapon::shots.Stop(source);
+        if (reloadStart.shot && Range(buffer, 88))
+        {
+            shotToken = ps4weapon::shots.Begin(source, Word(buffer), Word(buffer + 4), 1);
+            static std::atomic<unsigned> reports{0};
+            if (shotToken && reports.fetch_add(1, std::memory_order_relaxed) < 12)
+                LOGI("weapon audio: selected player shot source=%08X token=%u; MAIN-only presence processing", source, shotToken);
+        }
+    }
     if (ps4reload::playback.enabled.load())
     {
         // Every submission invalidates an earlier selection on this source,
@@ -207,17 +224,20 @@ GUEST_HOOK(82469548)
     }
     GUEST_ORIG(82469548)(ctx, base);
     if (int32_t(ctx.r3.u32) < 0) ps4reload::playback.Cancel(playbackToken);
+    if (int32_t(ctx.r3.u32) < 0) ps4weapon::shots.Cancel(shotToken);
     if (observe && ReloadEnabled()) LOGI("reload voices v1: submit return=%08X", unsigned(ctx.r3.u32));
 }
 
 GUEST_HOOK(82469368)
 {
+    if (ps4weapon::Enabled()) ps4weapon::shots.Stop(ctx.r3.u32);
     if (ps4reload::playback.enabled.load()) ps4reload::playback.Stop(ctx.r3.u32);
     GUEST_ORIG(82469368)(ctx, base);
 }
 
 GUEST_HOOK(82469648)
 {
+    if (ps4weapon::Enabled()) ps4weapon::shots.Stop(ctx.r3.u32);
     // Stop/pause path: fail closed, do not resume copied audio automatically.
     if (ps4reload::playback.enabled.load()) ps4reload::playback.Stop(ctx.r3.u32);
     GUEST_ORIG(82469648)(ctx, base);

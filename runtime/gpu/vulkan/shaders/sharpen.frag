@@ -30,7 +30,7 @@ precision highp int;
 layout(push_constant) uniform Push
 {
     highp vec4 place;    // the frame's left and top in the window, and one over its width and height there
-    highp vec4 params;   // the sharpening, 0 to 1; the rest unused
+    highp vec4 params;   // sharpening and optional display-grade strength, 0 to 1
 } push;
 layout(set = 0, binding = 0) uniform mediump sampler2D frame;
 layout(location = 0) out vec4 colour;
@@ -55,11 +55,18 @@ void main()
     vec3 mn4 = min(min(b, d), min(f, h));
     vec3 mx4 = max(max(b, d), max(f, h));
     // Limiters.
-    vec3 hitMin = min(mn4, e) / (4.0 * mx4);
-    vec3 hitMax = (1.0 - max(mx4, e)) / (4.0 * mn4 - 4.0);
+    vec3 hitMin = min(mn4, e) / max(4.0 * mx4, vec3(0.0001));
+    vec3 hitMax = (1.0 - max(mx4, e)) / min(4.0 * mn4 - 4.0, vec3(-0.0001));
     vec3 lobeRGB = max(-hitMin, hitMax);
     // The published sharpness is in stops of reduction, 0 the most: none at
     // the player's most, two towards the least.
     float lobe = max(-kLimit, min(max(lobeRGB.r, max(lobeRGB.g, lobeRGB.b)), 0.0)) * exp2(-2.0 * (1.0 - push.params.x));
-    colour = vec4((lobe * (b + d + h + f) + e) / (4.0 * lobe + 1.0), 1.0);
+    vec3 sharpened = (lobe * (b + d + h + f) + e) / (4.0 * lobe + 1.0);
+    // Display-space grading, NOT scene lighting or ambient occlusion. Preserve
+    // black/white endpoints, gently separate midtones without crushing blacks.
+    vec3 bounded = clamp(sharpened, 0.0, 1.0);
+    vec3 contrast = bounded + 0.18 * bounded * (1.0 - bounded) * (2.0 * bounded - 1.0);
+    float luminance = dot(contrast, vec3(0.2126, 0.7152, 0.0722));
+    vec3 graded = mix(vec3(luminance), contrast, 1.06);
+    colour = vec4(mix(sharpened, clamp(graded, 0.0, 1.0), push.params.y), 1.0);
 }

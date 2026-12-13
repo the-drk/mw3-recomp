@@ -22,6 +22,16 @@ PS4 home screen.
 
 ## Controls
 
+### 00.37 visual and weapon-audio experiments
+
+Default8x filtering/45% sharpening plus restrained display grading. Shadow2x
+and gunshot processing are opt-in with `enhanced-shadows` and
+`enhanced-weapon-audio` empty markers in `/data/mw3-ps4/` (restart required).
+Texture replacement/capture and exact rollback controls are documented in
+[visual-quality experiments](PS4-VISUAL-QUALITY.md). No new texture pack or
+scene-lighting overhaul is included. Preserve caches and compare one effect
+at a time on the same route.
+
 ### 00.36 remastered-inspired clarity comparison
 
 The first visual test retains the approved00.35 performance changes and adds

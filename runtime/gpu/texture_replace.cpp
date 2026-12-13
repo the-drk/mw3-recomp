@@ -44,7 +44,7 @@ namespace
     // title binds the texture once more, and decoding a file a second time
     // holds a frame up as long as the first did; but a folder of large skins
     // decoded and kept whole would be most of a phone's memory.
-#if defined(MW2_ANDROID) || defined(__ANDROID__)
+#if defined(MW2_ANDROID) || defined(__ANDROID__) || defined(MW3_PS4_BOOT)
     constexpr size_t kHeldMost = size_t(32) << 20;
 #else
     constexpr size_t kHeldMost = size_t(128) << 20;
@@ -103,6 +103,7 @@ namespace
         fs::path folder, dumps;
         bool dumping = false;
         std::unordered_set<uint64_t> dumped;
+        size_t dumpBytes = 0;
         size_t held = 0;       // bytes of decoded pictures in `index`
         uint64_t clock = 0;
         uint64_t applied = 0, failed = 0;
@@ -944,11 +945,23 @@ void gpu::replace::Dump(uint64_t key, const TextureData& data, const TextureFetc
     if (!s.dumping || !key) return;
     const uint32_t keyed = KeyedLevel(data);
     const TextureData::Level& level = data.levels[keyed];
+#ifdef MW3_PS4_BOOT
+    // Capture is diagnostic, never an unbounded disk-writing default.
+    if (!Flat(data, fetch) || level.width < 16 || level.height < 16 ||
+        level.width > 1024 || level.height > 1024) return;
+    const size_t captureBytes = size_t(level.width) * level.height * 4;
+#endif
     const uint8_t* bytes = data.bytes.data() + level.offset;
     if (std::all_of(bytes, bytes + level.size, [](uint8_t byte) { return !byte; })) return;
     {
         std::lock_guard lock(s.lock);
+#ifdef MW3_PS4_BOOT
+        if (s.dumped.size() >= 64 || captureBytes > (size_t(32) << 20) - s.dumpBytes) return;
+#endif
         if (!s.dumped.insert(key).second) return;
+#ifdef MW3_PS4_BOOT
+        s.dumpBytes += captureBytes;
+#endif
     }
 
     char name[32];

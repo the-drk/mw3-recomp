@@ -1,6 +1,6 @@
 #pragma once
 
-// First clarity pass only: no shadow, lighting, pacing or memory-policy changes.
+// Clarity defaults; expensive shadow scaling is a separate opt-in experiment.
 namespace ps4visual
 {
     struct Profile
@@ -12,7 +12,7 @@ namespace ps4visual
 
     constexpr Profile Select(bool disabled, bool switchEnabled)
     {
-        return (!disabled && switchEnabled) ? Profile{ true, "4", "35" }
+        return (!disabled && switchEnabled) ? Profile{ true, "8", "45" }
                                             : Profile{ false, "1", "0" };
     }
 }

@@ -242,6 +242,14 @@ int mw2::Run(int argc, char** argv)
         !env::Text("MW2_REMASTERED_STYLE") || env::Flag("MW2_REMASTERED_STYLE"));
     setenv("MW2_ANISOTROPY", visual.anisotropy, visual.enabled ? 0 : 1);
     setenv("MW2_SHARPEN", visual.sharpen, visual.enabled ? 0 : 1);
+    setenv("MW2_VISUAL_GRADE", visual.enabled ? "20" : "0", visual.enabled ? 0 : 1);
+    // A separate experiment: four times the shadow texels. Never default on.
+    if (!visual.enabled) setenv("MW2_SHADOW_SCALE", "1", 1);
+    else if (access("/data/mw3-ps4/enhanced-shadows", F_OK) == 0)
+        setenv("MW2_SHADOW_SCALE", "2", 0);
+    setenv("MW2_TEXTURE_REPLACE", "/data/mw3-ps4/replace", 0);
+    if (access("/data/mw3-ps4/capture-textures", F_OK) == 0)
+        setenv("MW2_DUMP_TEXTURES", "/data/mw3-ps4/texture-capture", 0);
 #endif
 #ifdef MW2_ANDROID
     // The game folder's .env, for the graphics driver's variables
@@ -290,9 +298,11 @@ int mw2::Run(int argc, char** argv)
 
     LOGI("--- MW2 recompilation runtime (%s) ---", MW2_TITLE_NAME);
 #ifdef MW3_PS4_BOOT
-    LOGI("PS4 visual mode: %s; anisotropy=%s sharpen=%s; original lighting/shadow scale unchanged",
-         visual.enabled ? "remastered-inspired clarity v1" : "00.35 baseline visuals",
+    LOGI("PS4 visual mode: %s; anisotropy=%s sharpen=%s; original scene lighting retained",
+         visual.enabled ? "remastered-inspired clarity v2" : "00.35 baseline visuals",
          env::Text("MW2_ANISOTROPY"), env::Text("MW2_SHARPEN"));
+    LOGI("PS4 visual experiments: grade=%s shadowScale=%llu; replacements=/data/mw3-ps4/replace unless overridden",
+         env::Text("MW2_VISUAL_GRADE"), static_cast<unsigned long long>(env::Number("MW2_SHADOW_SCALE", 1)));
 #endif
     if (!kept.empty()) LOGI("settings: %s", kept.c_str());
 #ifdef MW2_ANDROID
