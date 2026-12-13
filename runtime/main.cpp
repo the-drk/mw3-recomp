@@ -39,6 +39,7 @@
 #ifdef MW3_PS4_BOOT
 #include "ps4_kit_diag.h"
 #include "ps4/exit_ps4.h"
+#include "ps4/visual_mode.h"
 #endif
 
 #include <atomic>
@@ -233,6 +234,15 @@ int mw2::Run(int argc, char** argv)
 
     // Before any switch is read, the log's among them.
     const std::string kept = settings::Load(install::Folder(argc, argv) / ".env");
+#ifdef MW3_PS4_BOOT
+    // After .env, before cached renderer switches are read. The marker is a
+    // hard baseline fallback; otherwise explicit per-effect settings win.
+    const bool visualDisabled = access("/data/mw3-ps4/disable-remastered-style", F_OK) == 0;
+    const auto visual = ps4visual::Select(visualDisabled,
+        !env::Text("MW2_REMASTERED_STYLE") || env::Flag("MW2_REMASTERED_STYLE"));
+    setenv("MW2_ANISOTROPY", visual.anisotropy, visual.enabled ? 0 : 1);
+    setenv("MW2_SHARPEN", visual.sharpen, visual.enabled ? 0 : 1);
+#endif
 #ifdef MW2_ANDROID
     // The game folder's .env, for the graphics driver's variables
     // (FD_DEV_FEATURES, TU_DEBUG, ...) and the diagnostic and experiment
@@ -279,6 +289,11 @@ int mw2::Run(int argc, char** argv)
 #endif  // MW2_ANDROID
 
     LOGI("--- MW2 recompilation runtime (%s) ---", MW2_TITLE_NAME);
+#ifdef MW3_PS4_BOOT
+    LOGI("PS4 visual mode: %s; anisotropy=%s sharpen=%s; original lighting/shadow scale unchanged",
+         visual.enabled ? "remastered-inspired clarity v1" : "00.35 baseline visuals",
+         env::Text("MW2_ANISOTROPY"), env::Text("MW2_SHARPEN"));
+#endif
     if (!kept.empty()) LOGI("settings: %s", kept.c_str());
 #ifdef MW2_ANDROID
     if (!driverKept.empty()) LOGI("settings: the game folder's .env gave the graphics driver %s", driverKept.c_str());

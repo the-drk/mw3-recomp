@@ -592,6 +592,17 @@ No audio, memory policy, visual preset or baseline quality change. Reviewed the
 performance-plan and remastered-style branches; neither adds runtime algorithms
 or modern lighting. See PS4-BRANCH-REVIEW.md for evidence, scope and limitations.
 
+### 00.36 first remastered-inspired clarity profile
+
+User confirmed00.35 as one of the best builds with fewer frame drops and all
+features working. Preserve it as performance baseline. After loading PS4 .env,
+apply4x minimum anisotropy and35% existing RCAS sharpening defaults; explicit
+per-effect controls win while enabled. The disable-remastered-style marker or
+MW2_REMASTERED_STYLE=0 forces1x/0 baseline settings before cached switches read.
+No scheduling, memory, shadow, audio or controller code is changed. PS4 uses
+the existing Vulkan presenter sharpening path; activation and GPU cost require
+hardware logs/comparison. See PS4-VISUAL-QUALITY.md for honest scope and tests.
+
 ## Release provenance
 
 The published `v0.1.0-alpha.1` tag remains at `b9e66ed6`, the source of the

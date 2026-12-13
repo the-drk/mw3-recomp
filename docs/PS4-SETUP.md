@@ -22,6 +22,14 @@ PS4 home screen.
 
 ## Controls
 
+### 00.36 remastered-inspired clarity comparison
+
+The first visual test retains the approved00.35 performance changes and adds
+4x minimum anisotropic filtering plus35% presentation sharpening by default.
+Create `/data/mw3-ps4/disable-remastered-style` and restart for baseline visuals.
+Keep caches. See [visual-quality testing and limitations](PS4-VISUAL-QUALITY.md)
+for configuration, same-scene comparison and what is not implemented.
+
 ### 00.35 performance comparison build
 
 00.35 selectively ports the `claude/render-stall-fix` branch's deferred
