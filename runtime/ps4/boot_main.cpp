@@ -4,7 +4,9 @@
 #include "ps4_kit_diag.h"
 #include "ps4/exit_ps4.h"
 #include "ps4/boot_progress.h"
+#include "ps4/iso_extract_ps4.h"
 #include "ps4/memory_policy.h"
+#include "install/install.h"
 #include "ps4_kit.h"
 #include "stutters.h"
 #ifdef MW3_PS4_RENDER
@@ -127,6 +129,15 @@ namespace
         ps4_boot_trace(trace);
         ps4_kit_exit(2);
     }
+    bool ExtractIso(const std::filesystem::path& isoPath,
+                    const std::filesystem::path& gameDir,
+                    std::string& error,
+                    ps4iso::ProgressReport report,
+                    void* user)
+    {
+        install::SetGameFolder(gameDir);
+        return install::InstallFrom(isoPath, error, report, user, false);
+    }
 }
 int main()
 {
@@ -143,6 +154,16 @@ int main()
     std::snprintf(deadlines, sizeof deadlines, "MW3 boot limits: guest %u seconds, watchdog %u seconds",
                   kGuestSeconds, kWatchdogSeconds);
     ps4_boot_trace(deadlines);
+    // Extract an Xbox 360 MW3 .iso dropped in /data/mw3-ps4 before starting
+    // the boot watchdog or guest runtime.
+    std::string isoError;
+    const ps4iso::Status isoStatus = ps4iso::EnsureGameExtracted(
+        "/data/mw3-ps4", "/data/mw3-ps4/game", ExtractIso, ps4_boot_trace, &isoError);
+    if (isoStatus == ps4iso::Status::NoSource || isoStatus == ps4iso::Status::Failed)
+    {
+        ps4_boot_trace("MW3 boot aborted: game files unavailable");
+        return 1;
+    }
 #ifdef MW3_PS4_RENDER
     mkdir("/data/mw3-ps4/cache", 0777);
     char memoryOption[16];

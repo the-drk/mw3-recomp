@@ -11,9 +11,16 @@
 
 1. Back up any existing saves in `/data/mw3-ps4/saves/`.
 2. Install the `.pkg` on your PS4.
-3. Transfer the game files to `/data/mw3-ps4/game/` using your usual file-transfer
-   tool. `default.xex` must be directly inside that folder, not another subfolder.
-   Keep the extracted game's folder structure intact.
+3. Either:
+   - **ISO (automatic):** Copy your supported Xbox 360 MW3 `.iso` directly into
+     `/data/mw3-ps4/`. On launch, the package detects the `.iso`, validates
+     `default.xex`, and extracts the game files into `/data/mw3-ps4/game/`
+     automatically. Progress is written to `/data/mw3-ps4/boot-trace.log`.
+     Interrupted extractions resume on the next launch.
+   - **Extracted files:** Transfer the game files to `/data/mw3-ps4/game/`
+     using your usual file-transfer tool. `default.xex` must be directly inside
+     that folder, not another subfolder. Keep the extracted game's folder
+     structure intact.
 4. Launch **COD MW3**.
 
 Updates replace earlier boot-test packages (title ID `MWBT00001`). Existing

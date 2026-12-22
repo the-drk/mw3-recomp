@@ -38,6 +38,8 @@ jobs:
           build-host/visual-mode-test
           clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/weapon_audio_test.cpp -o build-host/weapon-audio-test
           build-host/weapon-audio-test
+          clang++ -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer tests/ps4/iso_extract_test.cpp -o build-host/iso-extract-test
+          build-host/iso-extract-test
           clang++ -O2 -std=c++20 -fsanitize=address,undefined -fno-omit-frame-pointer -Iruntime tests/texture_volume_test.cpp runtime/gpu/texture.cpp -o build-host/texture-volume-test
           build-host/texture-volume-test
 
