@@ -672,6 +672,32 @@ namespace
             // was recompiled from.
 #ifdef MW2_VERSION_TU0
             if (Sha256(bytes) != title.sha256) { error = WrongDisc(title.xex, bytes); return false; }
+#elif defined(MW3_PS4_BOOT)
+            const std::string digest = Sha256(bytes);
+            // Retail packagings of the same iw5sp_ship.exe build (v2, v8, v22):
+            // all share the same entry point and 128 jump tables in MW3.toml.
+            const bool supported =
+                digest == title.disc ||
+                digest == "d90bc8d93b7b8f6001ead8330271196a6ef7a5c2e4a9e9b63118f47d58a05912" ||
+                digest == "e94de720373d668a2bd592dfc74339bfbbc98cca993176fcd055b1449633bcd1" ||
+                digest == "92dfe77a9297aaab5a108c462b2d855d6c720ca81364191ef74e302090d11f51";
+            if (!supported)
+            {
+                install::xex::Info info{};
+                if (install::xex::ReadInfo(bytes, info))
+                {
+                    char text[160];
+                    std::snprintf(text, sizeof(text),
+                                  "Unsupported %s disc (title %08X, v%u, %.8s).",
+                                  kTitleName, info.titleId, info.version, digest.c_str());
+                    error = text;
+                }
+                else
+                {
+                    error = WrongDisc(title.xex, bytes);
+                }
+                return false;
+            }
 #else
             if (Sha256(bytes) != title.disc) { error = WrongDisc(title.xex, bytes); return false; }
 #endif

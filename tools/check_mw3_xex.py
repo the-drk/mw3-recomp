@@ -14,6 +14,7 @@ from pathlib import Path
 SUPPORTED_SHA256 = (
     "d90bc8d93b7b8f6001ead8330271196a6ef7a5c2e4a9e9b63118f47d58a05912",
     "e94de720373d668a2bd592dfc74339bfbbc98cca993176fcd055b1449633bcd1",
+    "92dfe77a9297aaab5a108c462b2d855d6c720ca81364191ef74e302090d11f51",
 )
 
 # The multiplayer executable, iw5mp_ship.exe (default_mp.xex), of the same
